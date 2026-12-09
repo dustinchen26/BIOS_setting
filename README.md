@@ -1,1 +1,1 @@
-System_Setup https://dustinchen26.github.io/System_Setup
+BIOS_setting => https://dustinchen26.github.io/BIOS_setting
