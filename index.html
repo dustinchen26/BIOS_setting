@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BIOS / iDRAC System Setup 參數檢視器</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+    * { box-sizing: border-box; }
+    body {
+        font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Microsoft JhengHei", sans-serif;
+        background-color: #f0f2f5;
+        color: #212529;
+        margin: 0;
+        padding: 12px;
+        font-size: 13px;
+    }
+    .container {
+        max-width: 1180px;
+        margin: 0 auto;
+        background: #fff;
+        padding: 14px 18px;
+        border-radius: 6px;
+        box-shadow: 0 1px 6px rgba(0, 0, 0, 0.08);
+    }
+    .header-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid #dee2e6;
+        padding-bottom: 8px;
+        margin-bottom: 10px;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+    h2 { margin: 0; font-size: 16px; color: #0076ce; }
+    .badge-hint { font-size: 11px; color: #6c757d; }
+
+    .upload-area {
+        border: 1.5px dashed #0076ce;
+        border-radius: 4px;
+        padding: 10px 15px;
+        text-align: center;
+        background-color: #f8fbff;
+        cursor: pointer;
+        transition: background-color 0.15s;
+        margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .upload-area:hover, .upload-area.dragover { background-color: #e6f2ff; }
+    .upload-area input[type="file"] { display: none; }
+    .upload-btn {
+        background-color: #0076ce;
+        color: white;
+        padding: 4px 12px;
+        border-radius: 3px;
+        font-size: 12px;
+        font-weight: 500;
+    }
+
+    .paste-panel {
+        border: 1px solid #ced4da;
+        border-radius: 4px;
+        padding: 8px 10px;
+        background: #fcfcfd;
+        margin-bottom: 10px;
+    }
+    .paste-panel .paste-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 6px;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+    .paste-panel label { font-size: 12px; font-weight: 600; color: #495057; }
+    #pasteInput {
+        width: 100%;
+        min-height: 110px;
+        resize: vertical;
+        border: 1px solid #ced4da;
+        border-radius: 3px;
+        padding: 6px 8px;
+        font-family: Consolas, "Courier New", monospace;
+        font-size: 12px;
+        line-height: 1.35;
+        color: #212529;
+        background: #fff;
+    }
+    #pasteInput:focus { outline: 2px solid #a8d1f5; border-color: #0076ce; }
+
+    .info-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        background-color: #e9ecef;
+        padding: 6px 12px;
+        border-radius: 4px;
+        margin-bottom: 8px;
+        font-size: 12px;
+    }
+    .file-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .file-name-display { font-weight: bold; color: #212529; }
+    .file-name-display span { color: #0076ce; }
+    .format-tag {
+        background: #0076ce; color: #fff; padding: 1px 6px; border-radius: 3px; font-size: 11px;
+    }
+    .toolbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .action-btn {
+        padding: 4px 10px;
+        border: 1px solid transparent;
+        border-radius: 3px;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        transition: background-color 0.15s, border-color 0.15s;
+    }
+    .btn-md { background-color: #ffffff; color: #212529; border-color: #ced4da; }
+    .btn-md:hover { background-color: #f8f9fa; border-color: #adb5bd; }
+    .btn-md.copied { background-color: #198754; color: #ffffff; border-color: #198754; }
+    .btn-excel { background-color: #198754; color: #ffffff; }
+    .btn-excel:hover { background-color: #157347; }
+    .btn-primary { background-color: #0076ce; color: #fff; }
+    .btn-primary:hover { background-color: #005fa3; }
+    .btn-danger { background-color: #fff; color: #b02a37; border-color: #e3a0a7; }
+    .btn-danger:hover { background-color: #fdf2f3; }
+    .search-box {
+        padding: 4px 8px; border: 1px solid #ced4da; border-radius: 3px;
+        width: 220px; font-size: 12px;
+    }
+
+    .notice-bar {
+        background: #fff8e1;
+        border: 1px solid #ffe08a;
+        color: #7a5c00;
+        border-radius: 4px;
+        padding: 6px 10px;
+        font-size: 12px;
+        margin-bottom: 8px;
+    }
+    .notice-bar.error { background: #fdecee; border-color: #f1aeb5; color: #a4262c; }
+    .notice-bar.success { background: #e8f5ec; border-color: #b7dfc3; color: #1e5e3a; }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+        line-height: 1.25;
+        table-layout: fixed;
+    }
+    th, td {
+        border: 1px solid #dee2e6;
+        padding: 3px 8px;
+        text-align: left;
+        word-break: break-word;
+        vertical-align: middle;
+    }
+    th {
+        background-color: #0076ce;
+        color: white;
+        font-weight: 600;
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        padding: 5px 8px;
+    }
+    tr:nth-child(even):not(.section-header) { background-color: #f8f9fa; }
+    tr.data-row:hover { background-color: #e8f3fc; }
+
+    tr.sec-lvl-1 td {
+        background-color: #212529; color: #fff; font-weight: bold;
+        font-size: 12.5px; padding: 4px 8px;
+    }
+    tr.sec-lvl-2 td {
+        background-color: #495057; color: #fff; font-weight: bold;
+        padding: 3px 8px 3px 16px;
+    }
+    tr.sec-lvl-3 td {
+        background-color: #dee2e6; color: #212529; font-weight: 600;
+        padding: 3px 8px 3px 24px;
+    }
+
+    .param-cell { color: #212529; font-weight: 500; }
+    .enum-hint {
+        color: #8a6d00;
+        background: #fff6d9;
+        border: 1px solid #f0e0a8;
+        border-radius: 3px;
+        padding: 0 4px;
+        font-size: 11px;
+        font-family: Consolas, "Courier New", monospace;
+        font-weight: 400;
+        margin-left: 4px;
+        display: inline-block;
+        vertical-align: baseline;
+    }
+    .val-cell {
+        font-family: Consolas, "Courier New", monospace;
+        color: #0b5ed7;
+    }
+    .unknown-value {
+        color: #b02a37;
+        font-weight: 700;
+        font-family: Consolas, "Courier New", monospace;
+        background: #fdecee;
+        border-radius: 3px;
+        padding: 0 6px;
+        display: inline-block;
+    }
+    .placeholder-text { text-align: center; color: #6c757d; padding: 25px 0; }
+
+    /* ---------- v2 新增樣式 ---------- */
+    .filter-select {
+        padding: 4px 8px;
+        border: 1px solid #ced4da;
+        border-radius: 3px;
+        font-size: 12px;
+        background: #fff;
+        color: #212529;
+        height: 26px;
+    }
+    .unknown-flag {
+        display: inline-block;
+        background: #fff3cd;
+        color: #8a6d00;
+        border: 1px solid #ffe08a;
+        border-radius: 3px;
+        font-size: 10.5px;
+        padding: 0 4px;
+        margin-left: 4px;
+        font-weight: 600;
+        vertical-align: baseline;
+    }
+    tr.unknown-row td.param-cell { color: #8a6d00; }
+    tr.no-value td.val-cell { color: #adb5bd; }
+    .ver-badge { font-size: 11px; color: #6c757d; font-weight: 400; }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-row">
+        <h2>BIOS / iDRAC System Setup 參數檢視器 <span class="ver-badge">v2</span></h2>
+        <span class="badge-hint">解析範圍：<b>System Setup → System BIOS</b> 起｜支援 .txt / .log / .md / .docx / .doc</span>
+    </div>
+
+        <div class="upload-area" id="dropZone">
+        <span class="upload-btn">選擇檔案</span>
+        <span>點擊或拖曳 System Setup 檔案至此處（支援 .txt / .log / .md / .docx / .doc）</span>
+        <input type="file" id="fileInput" accept=".txt,.log,.text,.md,.markdown,.doc,.docx">
+    </div>
+
+    <div class="paste-panel">
+        <div class="paste-head">
+            <label for="pasteInput">或直接貼上 System Setup 內容（Ctrl + Enter 解析）</label>
+            <div class="toolbar-actions">
+                <button type="button" class="action-btn btn-primary" id="parseBtn">解析貼上內容</button>
+                <button type="button" class="action-btn btn-danger" id="clearPasteBtn">清空輸入</button>
+            </div>
+        </div>
+        <textarea id="pasteInput" placeholder="請將 System Setup 內容貼在此處……"></textarea>
+    </div>
+
+    <div class="info-bar" id="infoBar" style="display: none;">
+        <div class="file-meta">
+            <div class="file-name-display">來源：<span id="fileName"></span></div>
+            <span class="format-tag" id="formatType"></span>
+            <span id="rowCount" style="color: #495057;"></span>
+        </div>
+                <div class="toolbar-actions">
+            <select id="filterSelect" class="filter-select" title="依狀態篩選">
+                <option value="all">全部</option>
+                <option value="value">僅有值</option>
+                <option value="empty">僅無值</option>
+                <option value="unknown">僅未識別</option>
+            </select>
+            <button type="button" class="action-btn btn-md" id="copyMdBtn">📋 複製 Markdown</button>
+            <button type="button" class="action-btn btn-excel" id="exportExcelBtn">📊 下載 Excel</button>
+            <input type="text" id="searchInput" class="search-box" placeholder="即時過濾參數或數值...">
+        </div>
+    </div>
+
+    <div id="noticeContainer"></div>
+
+    <div id="tableContainer">
+        <div class="placeholder-text">請上傳或貼上 System Setup 文字以檢視內容</div>
+    </div>
+</div>
+
+<script>
+/* =========================================================
+   全域狀態
+   ========================================================= */
+const fileInput      = document.getElementById('fileInput');
+const dropZone       = document.getElementById('dropZone');
+const infoBar        = document.getElementById('infoBar');
+const fileNameSpan   = document.getElementById('fileName');
+const formatTypeSpan = document.getElementById('formatType');
+const rowCountSpan   = document.getElementById('rowCount');
+const tableContainer = document.getElementById('tableContainer');
+const searchInput    = document.getElementById('searchInput');
+const copyMdBtn      = document.getElementById('copyMdBtn');
+const pasteInput     = document.getElementById('pasteInput');
+const parseBtn       = document.getElementById('parseBtn');
+const clearPasteBtn  = document.getElementById('clearPasteBtn');
+const noticeContainer= document.getElementById('noticeContainer');
+const filterSelect   = document.getElementById('filterSelect');
+
+let currentRows = [];
+let currentBaseFileName = 'System_Setup';
+
+/* =========================================================
+   ★ 預置枚舉（四組 Log 合併）
+   80.0.4 / 1.0.0 / 0.0.5 / 0.0.5(256GB)
+   ========================================================= */
+const PRELOADED_ENUMS = {
+    "System Model Name": ["PowerEdge XR9700"],
+    "System BIOS Version": ["80.0.4 [TEST 1125 M2x2 Gen1 v3]", "1.0.0", "0.0.5 [X-REV]"],
+    "System Service Tag": ["1234567"],
+    "System Manufacturer": ["Dell Inc."],
+    "System Manufacturer Contact Information": ["www.dell.com"],
+    "System FPGA Version": ["1.0.1", "1.0.2", "0.4.2"],
+    "UEFI Compliance Version": ["2.7"],
+
+    "System Memory Size": ["128 GB", "256 GB"],
+    "System Memory Type": ["ECC DDR5"],
+    "System Memory Speed": ["6400 MT/s"],
+    "Video Memory": ["16 MB"],
+    "System Memory Testing": ["Disabled"],
+    "Memory Operating Mode": ["OptimizerMode"],
+    "Node Interleaving": ["Disabled"],
+    "ADDDC": ["Disabled"],
+    "Memory Training": ["MemoryTrainingFast"],
+    "DIMM Self-Healing (Post-Package Repair) on Uncorrectable Memory Error": ["Enabled"],
+    "Correctable Error Logging": ["Disabled", "Enabled"],
+    "Memory Paging Policy": ["PagingClosed"],
+    "Memory-Mapped I/O Base": ["56TB"],
+    "DIMM Slot 0": ["Enabled"],
+    "DIMM Slot 1": ["Enabled"],
+    "DIMM Slot 2": ["Enabled"],
+    "DIMM Slot 3": ["Enabled"],
+
+    "Logical Processor": ["Enabled"],
+    "Virtualization Technology": ["Enabled"],
+    "Preboot DMA Protection": ["Disabled"],
+    "Kernel DMA Protection": ["Disabled"],
+    "Directory Mode": ["Enabled"],
+    "Adjacent Cache Line Prefetch": ["Enabled"],
+    "Hardware Prefetcher": ["Enabled"],
+    "DCU Streamer Prefetcher": ["Enabled"],
+    "DCU IP Prefetcher": ["Enabled"],
+    "Virtual NUMA": ["Disabled"],
+    "Sub-NUMA Cluster": ["Disabled"],
+    "MADT Core Enumeration": ["Linear"],
+    "UPI Prefetch": ["Enabled"],
+    "XPT Prefetch": ["Enabled"],
+    "LLC Prefetch": ["Disabled"],
+    "Dead Line LLC Allocation": ["Enabled"],
+    "Directory AtoS": ["Disabled"],
+    "AVX P1": ["Normal"],
+    "SST Performance Profile": ["IssOp1"],
+    "AVX ICCP Pre-Grant License": ["Disabled"],
+    "Dell Controlled Turbo": ["Disabled"],
+    "Dell AVX Scaling Technology": ["0"],
+    "Optimizer Mode": ["Auto"],
+    "Number of Cores per Processor": ["All"],
+    "CPU Physical Address Limit": ["Disabled"],
+    "AMP Prefetch": ["Disabled"],
+    "Homeless Prefetch": ["Auto"],
+    "Processor Core Speed": ["2.50 GHz"],
+    "Family-Model-Stepping": ["6-AE-1"],
+    "Brand": ["INTEL(R) XEON(R) 6716P-B"],
+    "Level 2 Cache": ["80 MB"],
+    "Level 3 Cache": ["160 MB"],
+    "Number of Cores": ["40"],
+    "Microcode": ["0x1000309", "0x1000310"],
+
+    "NVMe Mode": ["NonRaid"],
+    "BIOS NVMe Driver": ["DellQualifiedDrives"],
+
+    "Boot Mode": ["Uefi"],
+    "Boot Sequence Retry": ["Enabled"],
+    "Generic USB Boot": ["Disabled", "Enabled"],
+    "Hard Disk Placeholder": ["Disabled"],
+    "Clean Sysprep Variables": ["None"],
+    "Interactive Mode": ["Enabled"],
+    "UEFI Boot Sequence": [
+        "Disk.USBFront.1-1,NIC.PxeDevice.1-1",
+        "PCIeSSD.Slot.21-0,NIC.PxeDevice.1-1",
+        "PCIeSSD.Slot.21-0,Disk.USBFront.1-1,NIC.PxeDevice.1-1"
+    ],
+
+    "Number of PXE Devices": ["4"],
+    "PXE Device 1": ["Enabled", "Disabled"],
+    "PXE Device 2": ["Disabled"],
+    "PXE Device 3": ["Disabled"],
+    "PXE Device 4": ["Disabled"],
+    "HTTP Device 1": ["Disabled"],
+    "HTTP Device 2": ["Disabled"],
+    "HTTP Device 3": ["Disabled"],
+    "HTTP Device 4": ["Disabled"],
+    "Interface": ["NIC.Embedded.4-1-1", "NIC.Embedded.1-1-1"],
+    "Protocol": ["IPv4"],
+    "VLAN": ["Disabled"],
+    "VLAN ID": ["1"],
+    "VLAN Priority": ["0"],
+    "DHCP": ["Enabled", "Disabled"],
+    "DNS Info via DHCP": ["Enabled"],
+    "TLS Authentication Mode": ["OneWay"],
+
+    "iSCSI Device 1": ["Disabled"],
+    "Connection 1": ["Disabled"],
+    "Connection 2": ["Disabled"],
+    "Retry Count": ["3"],
+    "Timeout": ["10000"],
+    "Target Info via DHCP": ["Disabled"],
+    "Target Port": ["3260"],
+    "Target Boot LUN": ["0"],
+    "Authentication Type": ["None"],
+    "CHAP Type": ["OneWay"],
+    "Connection Order": ["Con1Con2"],
+
+    "NVMe-oF": ["Disabled"],
+    "NVMe-oF Host NQN Mode": ["HostNqnModeDell"],
+    "NVMe-oF Subsystem 1": ["Disabled"],
+    "NVMe-oF Subsystem 2": ["Disabled"],
+    "NVMe-oF Subsystem 3": ["Disabled"],
+    "NVMe-oF Subsystem 4": ["Disabled"],
+    "Transport Type": ["TCP"],
+    "Subsystem Info via DHCP": ["Disabled"],
+    "Subsystem Port": ["4420"],
+    "Subsystem Controller ID": ["0"],
+    "Security": ["Disabled"],
+
+    "User-Accessible USB Ports": ["AllOn"],
+    "iDRAC Direct USB Port": ["On"],
+    "Embedded NICs 1-4": ["Enabled"],
+    "Embedded NICs 5-8": ["Enabled"],
+    "Embedded Video Controller": ["Enabled"],
+    "I/O Snoop Hold-Off Response": ["Roll2KCycles"],
+    "Current State of Embedded Video Controller": ["Enabled"],
+    "SR-IOV Global Enable": ["Enabled"],
+    "Empty Slot Unhide": ["Disabled"],
+    "PCIe Data Link Feature Exchange": ["Enabled"],
+    "PCIe PTM Support": ["Auto"],
+    "PCIe Resizable BAR": ["Disabled"],
+    "Slot 21": ["Enabled"],
+    "Auto-Discovery Bifurcation": ["PlatformDefault"],
+
+    "Serial Communication": ["Off"],
+    "Serial Port Address": ["Com1"],
+    "External Serial Connector": ["Serial1"],
+    "Failsafe Baud Rate": ["115200"],
+    "Remote Terminal Type": ["Vt100Vt220"],
+
+    "System Profile": ["PerfPerWattOptimizedDapc"],
+    "CPU Power Management": ["SysDbpm"],
+    "Memory Frequency": ["MaxPerf"],
+    "Turbo Boost": ["Enabled"],
+    "Energy-Efficient Turbo": ["Enabled"],
+    "C1E": ["Enabled"],
+    "C-States": ["Enabled"],
+    "Memory Patrol Scrub": ["Standard"],
+    "Memory Refresh Rate": ["1x"],
+    "Dynamic Load Line Switch": ["Enabled"],
+    "Latency-Optimized Mode": ["Disabled"],
+    "Energy-Efficient Policy": ["LowPower", "BalancedPerformance"],
+    "MONITOR / MWAIT": ["Enabled"],
+    "Workload Profile": ["NotConfigured"],
+    "CPU Interconnect Bus Link Power Management": ["Enabled"],
+    "PCI ASPM L1 Link Power Management": ["Enabled"],
+    "Workload Configuration": ["Balance"],
+
+    "AES-NI": ["Enabled"],
+    "SMM Security Mitigation": ["Enabled"],
+    "Strong Password": ["Disabled"],
+    "Password Rotation": ["Disabled"],
+    "Maximum Password Age": ["60"],
+    "Password History": ["4"],
+    "Password Status": ["Unlocked"],
+    "TPM Security": ["On"],
+    "TPM Information": ["Type: 2.0 NTC", "Type: 2.0 STM"],
+    "TPM Firmware": ["7.2.3.1", "9.512.0.0"],
+    "TPM Hierarchy": ["Enabled"],
+    "TPM PPI Bypass Provision": ["Disabled"],
+    "TPM PPI Bypass Clear": ["Disabled"],
+    "TPM 2.0 Algorithm": ["SHA256"],
+    "Intel TXT": ["Off", "On"],
+    "Memory Encryption": ["Disabled", "MultipleKeys"],
+    "Global Memory Integrity": ["Disabled"],
+    "Intel Trust Domain Extensions (TDX)": ["Disabled", "Enabled"],
+    "TME-MT / TDX Key Split": ["1"],
+    "TDX Secure Arbitration Mode (SEAM) Loader": ["Disabled", "Enabled"],
+    "Intel SGX": ["Off", "On"],
+    "SGX Package Info In-Band Access": ["Off"],
+    "PRMRR Size": ["2G"],
+    "SGX QoS": ["Enabled"],
+    "Owner Epochs": ["UserManualEpoch"],
+    "Enable Writes to SGXLEPUBKEYHASH from OS/SW": ["Enabled"],
+    "Enable/Disable SGX Auto MP Registration Agent": ["Enabled"],
+    "SGX Factory Reset": ["Off"],
+    "Power Button": ["Enabled"],
+    "UEFI Variable Access": ["Standard"],
+    "In-Band Manageability Interface": ["Enabled"],
+    "Secure Boot": ["Disabled"],
+    "Secure Boot Policy": ["Standard"],
+    "Secure Boot Mode": ["DeployedMode"],
+    "UEFI CA Certificate Scope": ["DeviceFirmwareAndOs"],
+
+    "Redundant OS Location": ["None"],
+    "Redundant OS State": ["Visible"],
+    "Redundant OS Boot": ["Disabled"],
+
+    "Time Zone": ["LOCAL"],
+    "Daylight Saving Time": ["Disabled"],
+    "Keyboard NumLock": ["On"],
+    "F1/F2 Prompt on Error": ["Enabled", "Disabled"],
+    "Dell Wyse P25/P45 BIOS Access": ["Enabled"],
+    "Power Cycle Request": ["None"],
+    "ACPI FPDT": ["Disabled"],
+
+    "Enable NIC": ["Enabled"],
+    "NIC Selection": ["Dedicated"],
+    "Failover Network": ["None"],
+    "Link Tuning": ["Autoneg"],
+    "Auto Dedicated NIC": ["Disabled"],
+    "Network Speed (Mbps)": ["1000"],
+    "Active NIC Interface": ["Dedicated"],
+    "Duplex Mode": ["Full"],
+
+    "Enable IPv4": ["Enabled"],
+    "Enable DHCP": ["Disabled", "Enabled"],
+    "Static IP Address": ["192.168.58.10", "192.168.0.120", "100.71.236.34"],
+    "Static Gateway": ["192.168.58.1", "192.168.0.1", "100.71.236.254"],
+    "Static Subnet Mask": ["255.255.255.0"],
+    "Use DHCP to Obtain DNS Server Addresses": ["Disabled", "Enabled"],
+    "Static Preferred DNS Server": ["0.0.0.0", "100.64.0.111"],
+    "Static Alternate DNS Server": ["0.0.0.0"],
+
+    "Enable IPv6": ["Enabled"],
+    "Address Generation Mode": ["StablePrivacy"],
+    "Enable Auto-Configuration": ["Enabled"],
+    "Static Prefix Length": ["64"],
+    "Use DHCPv6 to Obtain DNS Server Addresses": ["Enabled"],
+
+    "Enable VLAN ID": ["Disabled"],
+    "Priority": ["0"],
+    "Register iDRAC on DNS": ["Disabled"],
+    "DNS iDRAC Name": ["idrac-1234567"],
+    "Auto-Configure Domain Name": ["Enabled"],
+    "Static DNS Domain Name": ["StablePrivacy"],
+
+    "Enable IPMI over LAN": ["Enabled", "Disabled"],
+    "Channel Privilege Level Limit": ["Administrator"],
+    "Enable Alert Destination 1": ["Disabled"],
+    "Enable Alert Destination 2": ["Disabled"],
+    "Enable Alert Destination 3": ["Disabled"],
+    "Enable Alert Destination 4": ["Disabled"],
+    "Enable Alert Destination 5": ["Disabled"],
+    "Enable Alert Destination 6": ["Disabled"],
+    "Enable Alert Destination 7": ["Disabled"],
+    "Enable Alert Destination 8": ["Disabled"],
+    "Community String": ["public"],
+
+    "Virtual Media Status": ["AutoAttach"],
+    "USB Management Port Mode": ["iDRAC Direct Only"],
+    "USB Server Configuration Profile (SCP)": [
+        "Enabled",
+        "Enabled while server has default credential settings only"
+    ],
+
+    "Lifecycle Controller": ["Enabled"],
+    "Collect System Inventory on Restart": ["Enabled"],
+
+    "Power Cap Policy": ["Disabled"],
+    "Maximum Power Cap (W)": ["429", "450", "460", "467"],
+    "Minimum Power Cap (W)": ["284", "300", "313", "317"],
+    "Power Cap (W)": ["32767"],
+    "Redundancy Policy": ["Not Redundant"],
+
+    "Thermal Profile": ["Default Thermal Profile Settings"],
+    "Fan Speed Offset": ["Off"],
+    "Minimum Fan Speed": ["255"],
+
+    "Rack Slot": ["0"],
+    "Size of Managed System (U)": ["2"],
+
+    "User ID": ["2"],
+    "Enable User": ["Enabled"],
+    "User Name": ["root"],
+    "LAN User Privilege": ["Administrator"],
+    "Serial Port User Privilege": ["Administrator"],
+
+    "LOM Pass-Through Configuration": ["Disabled"],
+    "USB Pass-Through Configuration": ["Enabled", "Disabled"],
+    "USB NIC IP Address": ["169.254.1.1"],
+    "Enable Auto-Discovery": ["Off"]
+};
+
+/* =========================================================
+   已知參數清單
+   ========================================================= */
+const KNOWN_PARAMS = [
+    "System Model Name", "System BIOS Version", "System Service Tag",
+    "System Manufacturer", "System Manufacturer Contact Information",
+    "System FPGA Version", "UEFI Compliance Version",
+
+    "System Memory Size", "System Memory Type", "System Memory Speed", "Video Memory",
+    "System Memory Testing", "Memory Operating Mode", "Node Interleaving", "ADDDC",
+    "Memory Training",
+    "DIMM Self-Healing (Post-Package Repair) on Uncorrectable Memory Error",
+    "Correctable Error Logging", "Memory Paging Policy",
+    "DIMM Slot 0", "DIMM Slot 1", "DIMM Slot 2", "DIMM Slot 3",
+
+    "Logical Processor", "Virtualization Technology", "Preboot DMA Protection",
+    "Kernel DMA Protection", "Directory Mode", "Adjacent Cache Line Prefetch",
+    "Hardware Prefetcher", "DCU Streamer Prefetcher", "DCU IP Prefetcher",
+    "Virtual NUMA", "Sub-NUMA Cluster", "MADT Core Enumeration", "UPI Prefetch",
+    "XPT Prefetch", "LLC Prefetch", "Dead Line LLC Allocation", "Directory AtoS",
+    "AVX P1", "SST Performance Profile", "AVX ICCP Pre-Grant License",
+    "Dell Controlled Turbo", "Dell AVX Scaling Technology", "Optimizer Mode",
+    "Number of Cores per Processor", "CPU Physical Address Limit", "AMP Prefetch",
+    "Homeless Prefetch", "Processor Core Speed",
+    "Family-Model-Stepping", "Brand", "Level 2 Cache", "Level 3 Cache",
+    "Number of Cores", "Microcode",
+
+    "NVMe Mode", "BIOS NVMe Driver",
+
+    "Boot Mode", "Boot Sequence Retry", "Generic USB Boot", "Hard Disk Placeholder",
+    "Clean Sysprep Variables", "Interactive Mode", "UEFI Boot Sequence",
+
+    "Number of PXE Devices",
+    "PXE Device 1", "PXE Device 2", "PXE Device 3", "PXE Device 4",
+    "HTTP Device 1", "HTTP Device 2", "HTTP Device 3", "HTTP Device 4",
+    "Interface", "Protocol", "VLAN", "VLAN ID", "VLAN Priority", "DHCP",
+    "IP", "Subnet Mask", "Gateway", "DNS Info via DHCP",
+    "Primary DNS", "Secondary DNS", "URI", "TLS Authentication Mode",
+
+    "iSCSI Initiator Name", "iSCSI Device 1",
+    "Connection 1", "Connection 2", "Retry Count", "Timeout",
+    "Initiator IP Address", "Initiator Subnet Mask", "Initiator Gateway",
+    "Target Info via DHCP", "Target Name", "Target IP Address",
+    "Target Port", "Target Boot LUN", "ISID",
+    "Authentication Type", "CHAP Type", "CHAP Name", "CHAP Secret",
+    "Reverse CHAP Name", "Reverse CHAP Secret", "Connection Order",
+
+    "NVMe-oF", "NVMe-oF Host NQN Mode", "NVMe-oF Host NQN", "NVMe-oF Host ID",
+    "Host Security Key Path",
+    "NVMe-oF Subsystem 1", "NVMe-oF Subsystem 2", "NVMe-oF Subsystem 3", "NVMe-oF Subsystem 4",
+    "Transport Type", "Host IP Address", "Host Subnet Mask", "Host Gateway",
+    "Subsystem Info via DHCP", "Subsystem NQN", "Subsystem Address",
+    "Subsystem Port", "Subsystem NID", "Subsystem Controller ID",
+    "Security", "Security Key Path",
+
+    "User-Accessible USB Ports", "iDRAC Direct USB Port",
+    "Embedded NICs 1-4", "Embedded NICs 5-8", "Embedded Video Controller",
+    "I/O Snoop Hold-Off Response", "Current State of Embedded Video Controller",
+    "SR-IOV Global Enable", "Empty Slot Unhide", "Memory-Mapped I/O Base",
+    "PCIe Data Link Feature Exchange", "PCIe PTM Support", "PCIe Resizable BAR",
+    "Slot 21", "Auto-Discovery Bifurcation",
+
+    "Serial Communication", "Serial Port Address", "External Serial Connector",
+    "Failsafe Baud Rate", "Remote Terminal Type",
+
+    "System Profile", "CPU Power Management", "Memory Frequency", "Turbo Boost",
+    "Energy-Efficient Turbo", "C1E", "C-States", "Memory Patrol Scrub",
+    "Memory Refresh Rate", "Dynamic Load Line Switch", "Latency-Optimized Mode",
+    "Energy-Efficient Policy", "MONITOR / MWAIT", "Workload Profile",
+    "CPU Interconnect Bus Link Power Management", "PCI ASPM L1 Link Power Management",
+    "Workload Configuration",
+
+    "AES-NI", "SMM Security Mitigation", "Strong Password",
+    "System Password", "Setup Password", "Password Rotation",
+    "Maximum Password Age", "Password History", "Password Status",
+    "TPM Security", "TPM Information", "TPM Firmware", "TPM Hierarchy",
+    "TPM PPI Bypass Provision", "TPM PPI Bypass Clear", "TPM 2.0 Algorithm",
+    "Intel TXT", "Memory Encryption", "Global Memory Integrity",
+    "Intel Trust Domain Extensions (TDX)", "TME-MT / TDX Key Split",
+    "TDX Secure Arbitration Mode (SEAM) Loader", "Intel SGX",
+    "SGX Package Info In-Band Access", "PRMRR Size", "SGX QoS", "Owner Epochs",
+    "Enable Writes to SGXLEPUBKEYHASH from OS/SW",
+    "Enable/Disable SGX Auto MP Registration Agent", "SGX Factory Reset",
+    "Power Button", "UEFI Variable Access", "In-Band Manageability Interface",
+    "Secure Boot", "Secure Boot Policy", "Secure Boot Mode", "UEFI CA Certificate Scope",
+
+    "Redundant OS Location", "Redundant OS State", "Redundant OS Boot",
+
+    "System Time", "System Date", "Time Zone", "Daylight Saving Time", "Asset Tag",
+    "Keyboard NumLock", "F1/F2 Prompt on Error", "Dell Wyse P25/P45 BIOS Access",
+    "Power Cycle Request", "ACPI FPDT",
+
+    "Enable NIC", "NIC Selection", "Failover Network", "MAC Address", "Link Tuning",
+    "Auto Dedicated NIC", "Network Speed (Mbps)", "Active NIC Interface", "Duplex Mode",
+
+    "Enable IPv4", "Enable DHCP", "Static IP Address", "Static Gateway",
+    "Static Subnet Mask", "Use DHCP to Obtain DNS Server Addresses",
+    "Static Preferred DNS Server", "Static Alternate DNS Server",
+
+    "Enable IPv6", "Address Generation Mode", "Enable Auto-Configuration",
+    "Static IP Address 1", "Static Prefix Length", "Link Local Address",
+    "IP Address 2", "Use DHCPv6 to Obtain DNS Server Addresses",
+
+    "Enable VLAN ID", "Priority",
+    "Register iDRAC on DNS", "DNS iDRAC Name", "Auto-Configure Domain Name",
+    "Static DNS Domain Name",
+
+    "Enable IPMI over LAN", "Channel Privilege Level Limit", "Encryption Key",
+    "Enable Platform Event Filter Alerts",
+    "Enable Alert Destination 1", "Enable Alert Destination 2",
+    "Enable Alert Destination 3", "Enable Alert Destination 4",
+    "Enable Alert Destination 5", "Enable Alert Destination 6",
+    "Enable Alert Destination 7", "Enable Alert Destination 8",
+    "Alert Destination 1", "Alert Destination 2", "Alert Destination 3",
+    "Alert Destination 4", "Alert Destination 5", "Alert Destination 6",
+    "Alert Destination 7", "Alert Destination 8",
+    "Community String",
+
+    "Virtual Media Status", "USB Management Port Mode",
+    "USB Server Configuration Profile (SCP)",
+
+    "Lifecycle Controller", "Collect System Inventory on Restart",
+    "Configuration Validation State",
+
+    "Power Cap Policy", "Maximum Power Cap (W)", "Minimum Power Cap (W)",
+    "Power Cap (W)", "Power Supply Capacity Alert",
+    "Redundancy Policy", "Hot Spare",
+
+    "Thermal Profile", "Fan Speed Offset", "Minimum Fan Speed",
+
+    "Data Center Name", "Aisle Name", "Rack Name", "Rack Slot",
+    "Size of Managed System (U)",
+
+    "User ID", "Enable User", "User Name", "LAN User Privilege",
+    "Serial Port User Privilege", "Password",
+
+    "LOM Pass-Through Configuration", "USB Pass-Through Configuration",
+    "USB NIC IP Address", "Enable Auto-Discovery", "Provisioning Server"
+];
+
+const KNOWN_PARAM_SET = Array.from(new Set(KNOWN_PARAMS));
+const SORTED_PARAMS   = [...KNOWN_PARAM_SET].sort((a, b) => b.length - a.length);
+
+/* 分類標題 */
+const SECTION_TITLES = new Set([
+    "System Setup", "System BIOS", "System Information", "Memory Settings",
+    "Memory Map Out", "Processor Settings", "Processor 0", "Processor 1",
+    "NVMe Settings", "Boot Settings", "UEFI Boot Settings", "Network Settings",
+    "TLS Authentication", "Integrated Devices", "Slot Disablement",
+    "Slot Bifurcation", "Serial Communication", "System Profile Settings",
+    "System Security", "TPM Advanced Settings", "Redundant OS Control",
+    "Miscellaneous Settings", "iDRAC Settings", "System Summary",
+    "System Event Log", "Network", "NIC 1", "IPv4", "IPv6", "VLAN",
+    "Common Settings", "IPMI", "Alerts", "Front Panel Security",
+    "Media & USB Settings", "Virtual Media", "USB Management Port",
+    "Lifecycle Controller", "Hardware Configuration Validation",
+    "Power Configuration", "Power Supply Options", "Thermal",
+    "System Location", "User Configuration", "Communications Permissions",
+    "OS to iDRAC Pass-Through", "Remote Enablement", "About",
+    "NVMe-oF Subsystem Settings"
+]);
+
+const DYN_SECTION_RE = /^(?:DIMM Slot|PXE Device|HTTP Device|iSCSI Device|NVMe-oF Subsystem|Connection)\s*\d+\s+Settings$/;
+const DYN_PARAM_RE   = /^((?:DIMM Slot|PXE Device|HTTP Device|iSCSI Device|NVMe-oF Subsystem|Connection|Slot)\s*\d+)(.+)$/;
+const ALERT_RE       = /^((?:Enable Alert Destination|Alert Destination)\s*[1-8])(\d+\.\d+\.\d+\.\d+|.*)$/;
+
+/* =========================================================
+   初始化枚舉 Map
+   ========================================================= */
+const paramEnumMap = new Map();
+Object.entries(PRELOADED_ENUMS).forEach(([param, values]) => {
+    paramEnumMap.set(param, new Set(values));
+});
+
+/* =========================================================
+   事件綁定
+   ========================================================= */
+fileInput.addEventListener('change', e => {
+    if (e.target.files.length > 0) handleFile(e.target.files[0]);
+});
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropZone.classList.add('dragover');
+});
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+});
+
+parseBtn.addEventListener('click', () => {
+    const txt = pasteInput.value;
+    if (!txt.trim()) {
+        showNotice('請先貼上 System Setup 內容。', true);
+        return;
+    }
+    currentBaseFileName = 'Pasted_System_Setup';
+    fileNameSpan.textContent = '（貼上內容）';
+    doParse(txt);
+});
+
+pasteInput.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        parseBtn.click();
+    }
+});
+
+clearPasteBtn.addEventListener('click', () => {
+    pasteInput.value = '';
+    pasteInput.focus();
+});
+
+/* =========================================================
+   檔案處理（先嚐試 UTF-8，若含亂碼用 Latin-1 重讀）
+   ========================================================= */
+function handleFile(file) {
+    const name = (file.name || '').toLowerCase();
+    const ext = name.split('.').pop();
+
+    currentBaseFileName = file.name.replace(/\.[^/.]+$/, '') || 'System_Setup';
+    fileNameSpan.textContent = file.name;
+
+    if (ext === 'docx') {
+        readDocx(file);
+    } else if (ext === 'doc') {
+        readDoc(file);
+    } else if (ext === 'md' || ext === 'markdown') {
+        readTextAsText(file, text => {
+            const setupText = markdownToSetup(text);
+            doParse(setupText);
+        });
+    } else {
+        readTextAsText(file, text => doParse(text));
+    }
+}
+
+function readTextAsText(file, cb) {
+    const reader = new FileReader();
+    reader.onload = e => cb(e.target.result);
+    reader.onerror = () => showNotice('讀取檔案失敗：' + (reader.error && reader.error.message), true);
+    reader.readAsText(file, 'UTF-8');
+}
+
+function readDocx(file) {
+    if (typeof JSZip === 'undefined') {
+        showNotice('JSZip 未載入（請確認網路），無法解析 .docx；請改上傳 .txt / .md。', true);
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = async e => {
+        try {
+            const zip = await JSZip.loadAsync(e.target.result);
+            const xmlFile = zip.file('word/document.xml');
+            if (!xmlFile) throw new Error('找不到 word/document.xml');
+            const xml = await xmlFile.async('string');
+            const doc = new DOMParser().parseFromString(xml, 'application/xml');
+            const NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+            const paras = doc.getElementsByTagNameNS(NS, 'p');
+            const lines = [];
+            for (let i = 0; i < paras.length; i++) {
+                const texts = paras[i].getElementsByTagNameNS(NS, 't');
+                let s = '';
+                for (let j = 0; j < texts.length; j++) s += texts[j].textContent;
+                lines.push(s);
+            }
+            doParse(lines.join('\n'));
+        } catch (err) {
+            console.error(err);
+            showNotice('.docx 解析失敗：' + err.message, true);
+        }
+    };
+    reader.onerror = () => showNotice('讀取 .docx 失敗。', true);
+    reader.readAsArrayBuffer(file);
+}
+
+function readDoc(file) {
+    const reader = new FileReader();
+    reader.onload = e => {
+        const buf = new Uint8Array(e.target.result);
+        const isOle = buf.length > 8 &&
+            buf[0] === 0xD0 && buf[1] === 0xCF && buf[2] === 0x11 && buf[3] === 0xE0;
+        if (isOle) {
+            showNotice('.doc 為舊式二進位格式，前端無法可靠解析。請用 Word 另存為 .docx 或 .txt 後重新上傳。', true);
+            return;
+        }
+        const text = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+        doParse(text);
+    };
+    reader.onerror = () => showNotice('讀取 .doc 失敗。', true);
+    reader.readAsArrayBuffer(file);
+}
+
+function markdownToSetup(text) {
+    const lines = text.split(/\r?\n/);
+    const out = [];
+    for (let i = 0; i < lines.length; i++) {
+        const raw = lines[i];
+        const line = raw.trim();
+        if (!line) { out.push(''); continue; }
+
+        // Markdown 表格行
+        if (line.startsWith('|') && line.endsWith('|')) {
+            let cells = line.slice(1, -1).split('|').map(c => c.trim());
+            if (cells.length && cells.every(c => /^:?-+:?$/.test(c))) continue;
+            if (cells.length >= 2 && /參數名稱|Parameter/i.test(cells[0])) continue;
+            if (!cells[0]) continue;
+
+            let param = cells[0];
+            let value = cells.length >= 3 ? cells[2] : (cells[1] || '');
+
+            const cleaned = param.replace(/^[■▶•\u25a0\u25b6\u2022]+\s*/, '');
+            if (SECTION_TITLES.has(cleaned) || DYN_SECTION_RE.test(cleaned)) {
+                out.push(cleaned);
+                continue;
+            }
+
+            const combined = (param + ' ' + value).trim();
+            const matched = matchKnownParam(combined);
+            if (matched && matched.length > param.length) {
+                param = matched;
+                value = combined.slice(matched.length).trim();
+            }
+
+            out.push(param + '\t' + value);
+            continue;
+        }
+
+        if (/^#{1,6}\s+/.test(line)) {
+            out.push(line.replace(/^#+\s+/, ''));
+            continue;
+        }
+
+        out.push(raw);
+    }
+    return out.join('\n');
+}
+
+/* =========================================================
+   主解析流程
+   ========================================================= */
+function doParse(text) {
+    noticeContainer.innerHTML = '';
+    searchInput.value = '';
+    if (filterSelect) filterSelect.value = 'all';
+
+    const rows = parseSystemSetup(text);
+
+    if (!rows) {
+        infoBar.style.display = 'none';
+        tableContainer.innerHTML = '<div class="placeholder-text">未找到解析內容</div>';
+        showNotice('找不到起始段落「System BIOS」。請確認內容包含 BIOS 選單區段。', true);
+        return;
+    }
+    if (rows.length === 0) {
+        infoBar.style.display = 'none';
+        tableContainer.innerHTML = '<div class="placeholder-text">無可顯示的參數</div>';
+        showNotice('已找到起始段落，但沒有解析到任何參數。', true);
+        return;
+    }
+
+    let unknownCount = 0;
+    rows.forEach(r => {
+        if (r.type === 'data') {
+            learnEnum(r.param, r.value);
+            if (!KNOWN_PARAM_SET.includes(r.param)) unknownCount++;
+        }
+    });
+
+    currentRows = rows;
+
+    infoBar.style.display = 'flex';
+    formatTypeSpan.textContent = 'System Setup 區段';
+    const dataCount = rows.filter(r => r.type === 'data').length;
+    rowCountSpan.textContent =
+        `本次解析 ${dataCount} 項參數 ／ 累積已知 ${paramEnumMap.size} 個參數、${countEnumEntries()} 個候選值` +
+        (unknownCount > 0 ? ` ／ ⚠ 未識別 ${unknownCount} 項` : '');
+
+    renderRows(currentRows);
+    applyFilters();
+}
+
+function countEnumEntries() {
+    let n = 0;
+    paramEnumMap.forEach(s => { n += s.size; });
+    return n;
+}
+
+/* =========================================================
+   ★ 預處理單行：剝離項目符號前綴（含亂碼）
+   ========================================================= */
+function isBulletPrefix(p) {
+    if (p === '' || p === 'o') return true;
+    // 不含任何英文字母、數字、中文 → 視為項目符號（包含亂碼）
+    return !/[A-Za-z0-9\u4e00-\u9fff]/.test(p);
+}
+
+function preprocessLine(rawLine) {
+    let line = rawLine.replace(/\r/g, '');
+    if (!line.trim()) return { content: '' };
+
+    let content = line;
+
+    // 有 tab：取第一個 tab 後的內容（若前綴是項目符號）
+    if (content.includes('\t')) {
+        const tabIdx = content.indexOf('\t');
+        const prefix = content.slice(0, tabIdx).trim();
+        const rest = content.slice(tabIdx + 1).trim();
+
+        if (rest && isBulletPrefix(prefix)) {
+            content = rest;
+        }
+    } else if (/^[^\sA-Za-z0-9\u4e00-\u9fff]/.test(content)) {
+        // 無 tab，但以項目符號開頭（例如「• System BIOS」單空格分隔）
+        const m = content.match(/^([^\sA-Za-z0-9\u4e00-\u9fff]+)\s+(.+)$/);
+        if (m && m[2]) {
+            content = m[2];
+        }
+    }
+
+    return { content: content.trim() };
+}
+
+/* =========================================================
+   解析：定位 System BIOS，往前回看 System Setup
+   ========================================================= */
+function parseSystemSetup(text) {
+    const lines = text.split(/\r?\n/);
+
+    // 找 System BIOS 行（去除項目符號後精確等於 "System BIOS"）
+    let biosIdx = -1;
+    for (let i = 0; i < lines.length; i++) {
+        const { content } = preprocessLine(lines[i]);
+        if (content === 'System BIOS') {
+            biosIdx = i;
+            break;
+        }
+    }
+    if (biosIdx === -1) return null;
+
+    // 往前回看 System Setup（允許中間只有空行）
+    let startIdx = biosIdx;
+    for (let j = biosIdx - 1; j >= 0; j--) {
+        const { content } = preprocessLine(lines[j]);
+        if (content === 'System Setup') {
+            startIdx = j;
+            break;
+        }
+        if (content !== '') break;
+    }
+
+    const out = [];
+    for (let i = startIdx; i < lines.length; i++) {
+        const { content } = preprocessLine(lines[i]);
+        if (!content) continue;
+
+        if (/^iDRAC\s+v[\d.]/i.test(content)) break;
+        if (/^©/.test(content)) break;
+
+        const parsed = parseSingleLine(content);
+        if (!parsed) continue;
+
+        // 略過「空值預告行」：下一行是同名參數的有值行
+        if (parsed.type === 'data' && parsed.value === '') {
+            let k = i + 1;
+            while (k < lines.length && preprocessLine(lines[k]).content === '') k++;
+            if (k < lines.length) {
+                const nextContent = preprocessLine(lines[k]).content;
+                if (nextContent.startsWith(parsed.param) && nextContent.length > parsed.param.length) {
+                    const rest = nextContent.slice(parsed.param.length).trim();
+                    if (rest && /^[A-Za-z0-9(]/.test(rest)) continue;
+                }
+            }
+        }
+
+        out.push(parsed);
+    }
+    return out;
+}
+
+/* =========================================================
+   單行解析
+   ========================================================= */
+function parseSingleLine(line) {
+    if (SECTION_TITLES.has(line)) {
+        return { type: 'section', text: line, level: sectionLevel(line) };
+    }
+    if (DYN_SECTION_RE.test(line)) {
+        return { type: 'section', text: line, level: 3 };
+    }
+
+    let m = line.match(DYN_PARAM_RE);
+    if (m && m[2].trim() !== '') {
+        return { type: 'data', param: m[1].trim(), value: m[2].trim() };
+    }
+
+    const hit = matchKnownParam(line);
+    if (hit !== null) {
+        return { type: 'data', param: hit, value: line.slice(hit.length).trim() };
+    }
+
+    m = line.match(ALERT_RE);
+    if (m) {
+        return { type: 'data', param: m[1].trim(), value: m[2].trim() };
+    }
+
+    const fallbackPatterns = [
+        /^(.*?)(\(Not captured\))$/,
+        /^(.*?)(Enabled|Disabled|On|Off|Auto|None|Full|Half|Standard|Linear|Normal|Balance|Public|public)$/,
+        /^(.*?)(\d+(?:\.\d+)*(?:\s*(?:GB|MB|KB|TB|MT\/s|GHz|MHz|Mbps|W))?)$/,
+        /^(.*?)(0x[0-9a-fA-F]+)$/
+    ];
+    for (const re of fallbackPatterns) {
+        const fm = line.match(re);
+        if (fm && fm[1].trim().length > 0) {
+            return { type: 'data', param: fm[1].trim(), value: fm[2].trim() };
+        }
+    }
+
+    return { type: 'section', text: line, level: 3 };
+}
+
+function matchKnownParam(line) {
+    for (let i = 0; i < SORTED_PARAMS.length; i++) {
+        const p = SORTED_PARAMS[i];
+        if (line.startsWith(p)) return p;
+    }
+    return null;
+}
+
+function sectionLevel(text) {
+    if (text === 'System Setup') return 1;
+    if (text === 'System BIOS' || text === 'iDRAC Settings') return 2;
+    return 3;
+}
+
+/* =========================================================
+   枚舉值學習
+   ========================================================= */
+function learnEnum(param, value) {
+    if (!param || !value) return;
+    if (value === '(Not captured)') return;
+    if (/password|secret|key path|encryption key/i.test(param)) return;
+    if (/^system (time|date)$/i.test(param)) return;
+    if (!looksLikeEnum(value)) return;
+
+    let set = paramEnumMap.get(param);
+    if (!set) {
+        set = new Set();
+        paramEnumMap.set(param, set);
+    }
+    set.add(value);
+}
+
+function looksLikeEnum(v) {
+    if (!v) return false;
+    const s = String(v).trim();
+    if (!s) return false;
+    if (s.length > 64) return false;
+
+    if (/^nqn\./i.test(s)) return false;
+    if (/^[0-9a-f]{2}([:-][0-9a-f]{2}){5}$/i.test(s)) return false;
+    if (/^fe80:/i.test(s)) return false;
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) return false;
+    if (/^::/.test(s) || /::$/.test(s)) return false;
+
+    if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(s)) return false;
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return false;
+    if (/^\d{2}\/\d{2}\/\d{4}/.test(s)) return false;
+
+    if (/^[0-9a-f]{32,}$/i.test(s)) return false;
+    if (/^0+$/.test(s) && s.length > 4) return false;
+
+    return true;
+}
+
+/* =========================================================
+   渲染
+   ========================================================= */
+function renderRows(rows) {
+    let html = `
+        <table id="dataTable">
+            <thead>
+                <tr>
+                    <th style="width: 50%;">參數名稱 (Parameter) <span style="font-weight:400;opacity:.8;">［候選值］</span></th>
+                    <th style="width: 50%;">數值 (Value)</th>
+                </tr>
+            </thead>
+            <tbody>
+    `;
+
+    rows.forEach(row => {
+        if (row.type === 'section') {
+            const lvl = Math.min(Math.max(row.level || 3, 1), 3);
+            html += `
+                <tr class="section-header sec-lvl-${lvl}">
+                    <td colspan="2">${escapeHtml(row.text)}</td>
+                </tr>
+            `;
+            return;
+        }
+
+        const isUnknown = !KNOWN_PARAM_SET.includes(row.param);
+        const hasValue = row.value && row.value !== '(Not captured)' && row.value.trim() !== '';
+        const labelHtml = buildParamLabel(row.param, isUnknown);
+        const valHtml = hasValue
+            ? escapeHtml(row.value)
+            : '<span class="unknown-value">?</span>';
+
+        const cls = ['data-row'];
+        if (isUnknown) cls.push('unknown-row');
+        if (!hasValue) cls.push('no-value');
+
+        html += `
+            <tr class="${cls.join(' ')}">
+                <td class="param-cell">${labelHtml}</td>
+                <td class="val-cell">${valHtml}</td>
+            </tr>
+        `;
+    });
+
+    html += `</tbody></table>`;
+    tableContainer.innerHTML = html;
+}
+
+function buildParamLabel(param, isUnknown) {
+    let html = escapeHtml(param);
+    if (isUnknown) html += ' <span class="unknown-flag" title="未在 KNOWN_PARAMS 中">NEW</span>';
+    const set = paramEnumMap.get(param);
+    if (set && set.size > 0) {
+        const values = Array.from(set).sort((a, b) => a.localeCompare(b));
+        html += ` <span class="enum-hint">[${escapeHtml(values.join(', '))}]</span>`;
+    }
+    return html;
+}
+
+/* =========================================================
+   骨架表格（未解析前）
+   ========================================================= */
+function renderSkeleton() {
+    if (currentRows.length > 0) return;
+
+    let html = `
+        <table id="dataTable">
+            <thead>
+                <tr>
+                    <th style="width: 50%;">參數名稱 (Parameter) <span style="font-weight:400;opacity:.8;">［候選值］</span></th>
+                    <th style="width: 50%;">數值 (Value)</th>
+                </tr>
+            </thead>
+            <tbody>
+    `;
+
+    KNOWN_PARAM_SET.forEach(p => {
+        html += `
+            <tr class="data-row">
+                <td class="param-cell">${buildParamLabel(p)}</td>
+                <td class="val-cell"><span class="unknown-value">?</span></td>
+            </tr>
+        `;
+    });
+
+    html += `</tbody></table>`;
+    tableContainer.innerHTML = html;
+
+    showNotice('尚未載入任何 Log — 下方為已知參數骨架，數值皆顯示為「?」。左側［］內為已累積的候選值。');
+}
+
+function showNotice(msg, isError) {
+    noticeContainer.innerHTML = `<div class="notice-bar${isError ? ' error' : ''}">${escapeHtml(msg)}</div>`;
+}
+
+/* =========================================================
+   即時搜尋
+   ========================================================= */
+function applyFilters() {
+    const filter = searchInput.value.trim().toLowerCase();
+    const mode = filterSelect ? filterSelect.value : 'all';
+    const tbody = document.querySelector('#dataTable tbody');
+    if (!tbody) return;
+    const trs = Array.from(tbody.children);
+
+    const noFilter = !filter && mode === 'all';
+    const marks = trs.map(tr => {
+        if (tr.classList.contains('section-header')) return { tr, isSection: true, show: false };
+        let show = true;
+        if (filter) show = tr.textContent.toLowerCase().includes(filter);
+        if (show && mode === 'value') show = !tr.classList.contains('no-value');
+        else if (show && mode === 'empty') show = tr.classList.contains('no-value');
+        else if (show && mode === 'unknown') show = tr.classList.contains('unknown-row');
+        return { tr, isSection: false, show };
+    });
+
+    if (noFilter) {
+        marks.forEach(m => { m.tr.style.display = ''; });
+        return;
+    }
+
+    let anyVisible = false;
+    for (let i = marks.length - 1; i >= 0; i--) {
+        const m = marks[i];
+        if (m.isSection) {
+            m.tr.style.display = anyVisible ? '' : 'none';
+            anyVisible = false;
+        } else {
+            m.tr.style.display = m.show ? '' : 'none';
+            if (m.show) anyVisible = true;
+        }
+    }
+}
+
+searchInput.addEventListener('input', applyFilters);
+if (filterSelect) filterSelect.addEventListener('change', applyFilters);
+
+function getFilteredRows() {
+    const filter = searchInput.value.trim().toLowerCase();
+    const mode = filterSelect ? filterSelect.value : 'all';
+    if (!filter && mode === 'all') return currentRows;
+
+    return currentRows.filter(row => {
+        if (row.type === 'section') return false;
+        const p = (row.param || '').toLowerCase();
+        const v = (row.value || '').toLowerCase();
+        if (filter && !p.includes(filter) && !v.includes(filter)) return false;
+        const hasValue = row.value && row.value !== '(Not captured)' && row.value.trim() !== '';
+        const isUnknown = !KNOWN_PARAM_SET.includes(row.param);
+        if (mode === 'value') return hasValue;
+        if (mode === 'empty') return !hasValue;
+        if (mode === 'unknown') return isUnknown;
+        return true;
+    });
+}
+
+/* =========================================================
+   複製 Markdown
+   ========================================================= */
+copyMdBtn.addEventListener('click', async () => {
+    const rows = getFilteredRows();
+    if (rows.length === 0) {
+        alert('目前沒有可複製的資料！');
+        return;
+    }
+
+    const escapeMdCell = s => String(s == null ? '' : s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+
+    let mdLines = [`# ${currentBaseFileName}\n`];
+    let inTable = false;
+
+    rows.forEach(row => {
+        if (row.type === 'section') {
+            if (inTable) { mdLines.push(''); inTable = false; }
+            const hashes = '#'.repeat(Math.min(Math.max((row.level || 3) + 1, 2), 4));
+            mdLines.push(`${hashes} ${row.text}\n`);
+        } else {
+            if (!inTable) {
+                mdLines.push('| 參數名稱 (Parameter) | 數值 (Value) |');
+                mdLines.push('| :--- | :--- |');
+                inTable = true;
+            }
+            const hasValue = row.value && row.value !== '(Not captured)';
+            const displayVal = hasValue ? escapeMdCell(row.value) : '?';
+            mdLines.push(`| ${escapeMdCell(row.param)} | ${displayVal} |`);
+        }
+    });
+
+    const markdownText = mdLines.join('\n').trim() + '\n';
+
+    try {
+        await navigator.clipboard.writeText(markdownText);
+    } catch (err) {
+        const ta = document.createElement('textarea');
+        ta.value = markdownText;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+    }
+
+    const original = copyMdBtn.innerHTML;
+    copyMdBtn.innerHTML = '✅ 已複製 Markdown！';
+    copyMdBtn.classList.add('copied');
+    setTimeout(() => {
+        copyMdBtn.innerHTML = original;
+        copyMdBtn.classList.remove('copied');
+    }, 2000);
+});
+
+/* =========================================================
+   匯出 Excel
+   ========================================================= */
+document.getElementById('exportExcelBtn').addEventListener('click', () => {
+    const rows = getFilteredRows();
+    if (rows.length === 0) {
+        alert('目前沒有可匯出的資料！');
+        return;
+    }
+    if (typeof XLSX === 'undefined') {
+        alert('Excel 匯出元件尚未載入完成，請確認網路連線或稍後再試。');
+        return;
+    }
+
+    const aoa = [['參數名稱 (Parameter)', '候選值 (Enum)', '數值 (Value)']];
+
+    rows.forEach(row => {
+        if (row.type === 'section') {
+            const indent = (row.level || 3) === 1 ? '■ ' : ((row.level || 3) === 2 ? '  ▶ ' : '    • ');
+            aoa.push([`${indent}${row.text}`, '', '']);
+        } else {
+            const set = paramEnumMap.get(row.param);
+            const enumStr = set ? Array.from(set).sort((a, b) => a.localeCompare(b)).join(', ') : '';
+            const hasValue = row.value && row.value !== '(Not captured)';
+            aoa.push([row.param, enumStr, hasValue ? row.value : '?']);
+        }
+    });
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{ wch: 52 }, { wch: 44 }, { wch: 44 }];
+    XLSX.utils.book_append_sheet(wb, ws, 'System Setup');
+
+    const suffix = searchInput.value.trim() ? '_filtered' : '';
+    XLSX.writeFile(wb, `${currentBaseFileName}${suffix}.xlsx`);
+});
+
+/* =========================================================
+   工具
+   ========================================================= */
+function escapeHtml(str) {
+    return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+/* =========================================================
+   初始化
+   ========================================================= */
+renderSkeleton();
+</script>
+
+</body>
+</html>
