@@ -177,18 +177,40 @@
     tr:nth-child(even):not(.section-header) { background-color: #f8f9fa; }
     tr.data-row:hover { background-color: #e8f3fc; }
 
-    tr.sec-lvl-1 td {
-        background-color: #212529; color: #fff; font-weight: bold;
-        font-size: 12.5px; padding: 4px 8px;
+    /* ---------- 選單階層標題 ---------- */
+    tr.section-header td { font-weight: 700; }
+    /* 第 0 層：System Setup */
+    tr.sec-d0 td { background-color: #212529; color: #fff; font-size: 13px; padding-top: 6px; padding-bottom: 6px; letter-spacing: .3px; }
+    /* 第 1 層：大選單（System BIOS / iDRAC Settings / Device Settings）— 各自不同底色 */
+    tr.sec-d1 td { color: #fff; font-size: 14px; padding-top: 7px; padding-bottom: 7px; }
+    tr.sec-d1.fam-bios td   { background-color: #0b5ed7; }
+    tr.sec-d1.fam-idrac td  { background-color: #0f766e; }
+    tr.sec-d1.fam-device td { background-color: #6f42c1; }
+    tr.sec-d1.fam-other td  { background-color: #495057; }
+    /* 第 2 層：子選單（Memory Settings、Processor Settings、Network…） */
+    tr.sec-d2 td { font-size: 12.5px; padding-top: 5px; padding-bottom: 5px; border-left: 6px solid #6c757d; }
+    tr.sec-d2.fam-bios td   { background-color: #cfe2ff; color: #084298; border-left-color: #0b5ed7; }
+    tr.sec-d2.fam-idrac td  { background-color: #c9f0e6; color: #0b4f49; border-left-color: #0f766e; }
+    tr.sec-d2.fam-device td { background-color: #e2d9f3; color: #3d2370; border-left-color: #6f42c1; }
+    tr.sec-d2.fam-other td  { background-color: #dee2e6; color: #212529; }
+    /* 第 3 層以下：小區塊（Memory Map Out、PXE Device 1 Settings…） */
+    tr.sec-d3 td { font-weight: 600; background-color: #f1f3f5; color: #343a40; border-left: 3px solid #adb5bd; }
+    tr.sec-d3.fam-bios td  { background-color: #eef4ff; border-left-color: #6ea8fe; }
+    tr.sec-d3.fam-idrac td { background-color: #ecf8f5; border-left-color: #5fc2b0; }
+    .crumb { font-weight: 400; opacity: .7; font-size: 11px; margin-right: 5px; }
+    .sec-count { font-weight: 400; font-size: 10.5px; opacity: .75; margin-left: 8px; }
+    /* 參數列左側色條：看得出屬於哪個大選單 */
+    td.param-cell { border-left: 3px solid transparent; }
+    tr.fam-bios td.param-cell   { border-left-color: #9ec5fe; }
+    tr.fam-idrac td.param-cell  { border-left-color: #8fd3c7; }
+    tr.fam-device td.param-cell { border-left-color: #c5b3e6; }
+    .missing-flag {
+        display: inline-block; background: #e9ecef; color: #6c757d; border: 1px solid #ced4da;
+        border-radius: 3px; font-size: 10.5px; padding: 0 4px; margin-left: 4px; font-weight: 600;
     }
-    tr.sec-lvl-2 td {
-        background-color: #495057; color: #fff; font-weight: bold;
-        padding: 3px 8px 3px 16px;
-    }
-    tr.sec-lvl-3 td {
-        background-color: #dee2e6; color: #212529; font-weight: 600;
-        padding: 3px 8px 3px 24px;
-    }
+    .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; color: #495057; margin: 0 0 8px; }
+    .legend span { display: inline-flex; align-items: center; gap: 4px; }
+    .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
 
     .param-cell { color: #212529; font-weight: 500; }
     .enum-hint {
@@ -244,6 +266,7 @@
     tr.unknown-row td.param-cell { color: #8a6d00; }
     tr.no-value td.val-cell { color: #adb5bd; }
     .ver-badge { font-size: 11px; color: #6c757d; font-weight: 400; }
+    tr.missing-row td.param-cell { color: #6c757d; }
 </style>
 </head>
 <body>
@@ -251,13 +274,13 @@
 <div class="container">
     <div class="header-row">
         <h2>BIOS / iDRAC System Setup 參數檢視器 <span class="ver-badge">v2</span></h2>
-        <span class="badge-hint">解析範圍：<b>System Setup → System BIOS</b> 起｜支援 .txt / .log / .md / .docx / .doc</span>
+        <span class="badge-hint">解析範圍：<b>System Setup → System BIOS</b> 起｜支援 .txt / .log / .md / .docx / .doc / .html / .json / .csv / .xlsx</span>
     </div>
 
         <div class="upload-area" id="dropZone">
         <span class="upload-btn">選擇檔案</span>
-        <span>點擊或拖曳 System Setup 檔案至此處（支援 .txt / .log / .md / .docx / .doc）</span>
-        <input type="file" id="fileInput" accept=".txt,.log,.text,.md,.markdown,.doc,.docx">
+        <span>點擊或拖曳 System Setup 檔案至此處（支援 .txt / .log / .md / .docx / .doc / .html / .json / .csv / .xlsx）</span>
+        <input type="file" id="fileInput" accept=".txt,.log,.text,.md,.markdown,.doc,.docx,.html,.htm,.json,.csv,.tsv,.xlsx,.xls,.xlsm">
     </div>
 
     <div class="paste-panel">
@@ -283,6 +306,7 @@
                 <option value="value">僅有值</option>
                 <option value="empty">僅無值</option>
                 <option value="unknown">僅未識別</option>
+                <option value="missing">僅本次未出現</option>
             </select>
             <button type="button" class="action-btn btn-md" id="copyMdBtn">📋 複製 Markdown</button>
             <button type="button" class="action-btn btn-excel" id="exportExcelBtn">📊 下載 Excel</button>
@@ -291,6 +315,15 @@
     </div>
 
     <div id="noticeContainer"></div>
+
+    <div class="legend">
+        <span><i style="background:#0b5ed7"></i>System BIOS</span>
+        <span><i style="background:#0f766e"></i>iDRAC Settings</span>
+        <span><i style="background:#6f42c1"></i>Device Settings</span>
+        <span><i style="background:#cfe2ff;border:1px solid #0b5ed7"></i>子選單</span>
+        <span><i style="background:#eef4ff;border:1px solid #6ea8fe"></i>小區塊</span>
+        <span>（滑鼠移到參數上可看完整路徑；搜尋時會保留所屬區塊標題）</span>
+    </div>
 
     <div id="tableContainer">
         <div class="placeholder-text">請上傳或貼上 System Setup 文字以檢視內容</div>
@@ -320,12 +353,12 @@ let currentRows = [];
 let currentBaseFileName = 'System_Setup';
 
 /* =========================================================
-   ★ 預置枚舉（四組 Log 合併）
-   80.0.4 / 1.0.0 / 0.0.5 / 0.0.5(256GB)
+   ★ 預置枚舉（四組 Log 合併 + 91.0.5 測試 8 組）
+   80.0.4 / 1.0.0 / 0.0.5 / 0.0.5(256GB) / 91.0.5 (0x8 / 0x10 step2~17)
    ========================================================= */
 const PRELOADED_ENUMS = {
     "System Model Name": ["PowerEdge XR9700"],
-    "System BIOS Version": ["80.0.4 [TEST 1125 M2x2 Gen1 v3]", "1.0.0", "0.0.5 [X-REV]"],
+    "System BIOS Version": ["80.0.4 [TEST 1125 M2x2 Gen1 v3]", "1.0.0", "0.0.5 [X-REV]", "91.0.5 [TEST TB9m 1208 min]"],
     "System Service Tag": ["1234567"],
     "System Manufacturer": ["Dell Inc."],
     "System Manufacturer Contact Information": ["www.dell.com"],
@@ -336,14 +369,43 @@ const PRELOADED_ENUMS = {
     "System Memory Type": ["ECC DDR5"],
     "System Memory Speed": ["6400 MT/s"],
     "Video Memory": ["16 MB"],
-    "System Memory Testing": ["Disabled"],
+    "System Memory Testing": ["Disabled", "Enabled"],
     "Memory Operating Mode": ["OptimizerMode"],
     "Node Interleaving": ["Disabled"],
     "ADDDC": ["Disabled"],
     "Memory Training": ["MemoryTrainingFast"],
-    "DIMM Self-Healing (Post-Package Repair) on Uncorrectable Memory Error": ["Enabled"],
+    "DIMM Self-Healing (Post-Package Repair) on Uncorrectable Memory Error": ["Enabled", "Disabled"],
     "Correctable Error Logging": ["Disabled", "Enabled"],
     "Memory Paging Policy": ["PagingClosed"],
+
+    /* F2 畫面才有的項目（Memory Settings 截圖） */
+    "Current State of Memory Operating Mode": ["OptimizerMode"],
+
+    /* Debug Menu（依 F2 截圖；0x8 TC-176878 sPPR / hPPR 切換）
+       PPR 與 RAS CECC 用 Log / Redfish 的值；SystemPPR 由畫面「System PPR」推得
+       其餘項目尚無 Log，先用 F2 畫面上的顯示值 */
+    "Dell Attribute Overlay": ["Enabled"],
+    "CRB Debug Mode": ["Disabled"],
+    "Wait time before Connect all (Second)": ["0"],
+    "Check for software bugs": ["Auto"],
+    "Max Payload Size": ["256 Bytes"],
+    "Debug Print Level (80000042 recommended)": ["80000042"],
+    "Ignore Console Redirection request from iDRAC": ["Disabled"],
+    "Reboot Test Mode": ["Off"],
+    "Reboot Test Point": ["Memory Init Complete"],
+    "Reboot Test Count": ["0"],
+    "Link Downtrain Reporting": ["Enabled"],
+    "Boot Time Post Package Repair": ["SoftPPR", "HardPPR", "SystemPPR", "Disabled"],
+    "Runtime Post Package Repair": ["Disabled"],
+    "Spread Spectrum": ["Enabled"],
+    "RAS CECC Memory Mode": ["CeMemoryModeThresholdDebug"],
+    "RAS CECC Threshold Debug Value": ["8"],
+    "iDRAC IPMI SMA Debug Mode": ["Enabled"],
+    "TPM Binding Reset": ["No"],
+    "TPM Fake IAK Test": ["Disabled"],
+    "Processor Trace Debug": ["Disabled"],
+    "Firmware first mode for memory CE": ["Enabled"],
+    "Dell Cxl Support": ["Enabled"],
     "Memory-Mapped I/O Base": ["56TB"],
     "DIMM Slot 0": ["Enabled"],
     "DIMM Slot 1": ["Enabled"],
@@ -397,7 +459,8 @@ const PRELOADED_ENUMS = {
     "UEFI Boot Sequence": [
         "Disk.USBFront.1-1,NIC.PxeDevice.1-1",
         "PCIeSSD.Slot.21-0,NIC.PxeDevice.1-1",
-        "PCIeSSD.Slot.21-0,Disk.USBFront.1-1,NIC.PxeDevice.1-1"
+        "PCIeSSD.Slot.21-0,Disk.USBFront.1-1,NIC.PxeDevice.1-1",
+        "PCIeSSD.Slot.21-0,Disk.USBFront.1-1,NIC.PxeDevice.1-1,GenericUSB.Placeholder.1-1"
     ],
 
     "Number of PXE Devices": ["4"],
@@ -457,7 +520,7 @@ const PRELOADED_ENUMS = {
     "Slot 21": ["Enabled"],
     "Auto-Discovery Bifurcation": ["PlatformDefault"],
 
-    "Serial Communication": ["Off"],
+    "Serial Communication": ["Off", "OnConRedir"],
     "Serial Port Address": ["Com1"],
     "External Serial Connector": ["Serial1"],
     "Failsafe Baud Rate": ["115200"],
@@ -616,7 +679,8 @@ const KNOWN_PARAMS = [
     "System FPGA Version", "UEFI Compliance Version",
 
     "System Memory Size", "System Memory Type", "System Memory Speed", "Video Memory",
-    "System Memory Testing", "Memory Operating Mode", "Node Interleaving", "ADDDC",
+    "System Memory Testing", "Memory Operating Mode", "Current State of Memory Operating Mode",
+    "Node Interleaving", "ADDDC",
     "Memory Training",
     "DIMM Self-Healing (Post-Package Repair) on Uncorrectable Memory Error",
     "Correctable Error Logging", "Memory Paging Policy",
@@ -699,6 +763,16 @@ const KNOWN_PARAMS = [
     "Keyboard NumLock", "F1/F2 Prompt on Error", "Dell Wyse P25/P45 BIOS Access",
     "Power Cycle Request", "ACPI FPDT",
 
+    /* Debug Menu */
+    "Dell Attribute Overlay", "CRB Debug Mode", "Wait time before Connect all (Second)",
+    "Check for software bugs", "Max Payload Size", "Debug Print Level (80000042 recommended)",
+    "Ignore Console Redirection request from iDRAC", "Reboot Test Mode", "Reboot Test Point",
+    "Reboot Test Count", "Link Downtrain Reporting",
+    "Boot Time Post Package Repair", "Runtime Post Package Repair", "Spread Spectrum",
+    "RAS CECC Memory Mode", "RAS CECC Threshold Debug Value", "iDRAC IPMI SMA Debug Mode",
+    "TPM Binding Reset", "TPM Fake IAK Test", "Processor Trace Debug",
+    "Firmware first mode for memory CE", "Dell Cxl Support",
+
     "Enable NIC", "NIC Selection", "Failover Network", "MAC Address", "Link Tuning",
     "Auto Dedicated NIC", "Network Speed (Mbps)", "Active NIC Interface", "Duplex Mode",
 
@@ -766,12 +840,597 @@ const SECTION_TITLES = new Set([
     "Power Configuration", "Power Supply Options", "Thermal",
     "System Location", "User Configuration", "Communications Permissions",
     "OS to iDRAC Pass-Through", "Remote Enablement", "About",
-    "NVMe-oF Subsystem Settings"
+    "NVMe-oF Subsystem Settings", "Debug Menu", "Device Settings",
+    "Intel Options", "HII Browser options", "BIOS POST Error Message",
+    "NVMe Physical Presence GPIO Mapping"
 ]);
+
+const SECTION_TITLES_LOWER = new Map(Array.from(SECTION_TITLES).map(t => [t.toLowerCase(), t]));
 
 const DYN_SECTION_RE = /^(?:DIMM Slot|PXE Device|HTTP Device|iSCSI Device|NVMe-oF Subsystem|Connection)\s*\d+\s+Settings$/;
 const DYN_PARAM_RE   = /^((?:DIMM Slot|PXE Device|HTTP Device|iSCSI Device|NVMe-oF Subsystem|Connection|Slot)\s*\d+)(.+)$/;
 const ALERT_RE       = /^((?:Enable Alert Destination|Alert Destination)\s*[1-8])(\d+\.\d+\.\d+\.\d+|.*)$/;
+
+/* =========================================================
+   ★ 選單階層（依 System Setup txt 與 F2 畫面整理）
+   每個區塊 → 上一層區塊
+   ========================================================= */
+const SEP = ' › ';
+const SECTION_PARENT = {
+    "System BIOS": "System Setup",
+    "iDRAC Settings": "System Setup",
+    "Device Settings": "System Setup",
+
+    "System Information": "System BIOS",
+    "Memory Settings": "System BIOS",
+    "Processor Settings": "System BIOS",
+    "NVMe Settings": "System BIOS",
+    "Boot Settings": "System BIOS",
+    "Network Settings": "System BIOS",
+    "Integrated Devices": "System BIOS",
+    "Serial Communication": "System BIOS",
+    "System Profile Settings": "System BIOS",
+    "System Security": "System BIOS",
+    "Redundant OS Control": "System BIOS",
+    "Miscellaneous Settings": "System BIOS",
+    "Debug Menu": "System BIOS",
+
+    "Memory Map Out": "Memory Settings",
+    "Processor 0": "Processor Settings",
+    "Processor 1": "Processor Settings",
+    "UEFI Boot Settings": "Boot Settings",
+    "NVMe-oF Subsystem Settings": "Network Settings",
+    "Slot Disablement": "Integrated Devices",
+    "Slot Bifurcation": "Integrated Devices",
+    "TPM Advanced Settings": "System Security",
+    "Intel Options": "Debug Menu",
+    "HII Browser options": "Debug Menu",
+    "BIOS POST Error Message": "Debug Menu",
+    "NVMe Physical Presence GPIO Mapping": "Debug Menu",
+
+    "System Summary": "iDRAC Settings",
+    "System Event Log": "iDRAC Settings",
+    "Network": "iDRAC Settings",
+    "Alerts": "iDRAC Settings",
+    "Front Panel Security": "iDRAC Settings",
+    "Media & USB Settings": "iDRAC Settings",
+    "Lifecycle Controller": "iDRAC Settings",
+    "Hardware Configuration Validation": "iDRAC Settings",
+    "Power Configuration": "iDRAC Settings",
+    "Thermal": "iDRAC Settings",
+    "System Location": "iDRAC Settings",
+    "User Configuration": "iDRAC Settings",
+    "Communications Permissions": "iDRAC Settings",
+    "Remote Enablement": "iDRAC Settings",
+    "About": "iDRAC Settings",
+
+    "NIC 1": "Network",
+    "IPv4": "Network",
+    "IPv6": "Network",
+    "VLAN": "Network",
+    "Common Settings": "Network",
+    "IPMI": "Network",
+    "Virtual Media": "Media & USB Settings",
+    "USB Management Port": "Media & USB Settings",
+    "Power Supply Options": "Power Configuration",
+    "OS to iDRAC Pass-Through": "Communications Permissions"
+};
+
+function nearestInStack(stack, re) {
+    for (let i = stack.length - 1; i >= 0; i--) if (re.test(stack[i])) return stack[i];
+    return null;
+}
+
+/* 回傳上一層；undefined = 未知區塊 */
+function sectionParent(name, stack) {
+    if (name === 'System Setup') return null;
+    if (SECTION_PARENT[name]) return SECTION_PARENT[name];
+    if (/^(?:PXE|HTTP|iSCSI) Device \d+ Settings$/.test(name)) return 'Network Settings';
+    if (/^NVMe-oF Subsystem \d+ Settings$/.test(name)) return 'NVMe-oF Subsystem Settings';
+    if (/^DIMM Slot \d+ Settings$/.test(name)) return 'Memory Map Out';
+    if (/^Connection \d+ Settings$/.test(name)) return nearestInStack(stack || [], /^iSCSI Device \d+ Settings$/) || 'iSCSI Device 1 Settings';
+    if (name === 'TLS Authentication') return nearestInStack(stack || [], /^HTTP Device \d+ Settings$/) || 'HTTP Device 1 Settings';
+    return undefined;
+}
+function isKnownSection(name) { return sectionParent(name, []) !== undefined; }
+
+/* 依目前堆疊算出新區塊的完整路徑（root → name） */
+function chainFor(name, stack) {
+    if (name === 'System Setup') return ['System Setup'];
+    const parent = sectionParent(name, stack);
+    if (parent === undefined) {
+        // 未知標題：掛在最近一個已知區塊底下（未知標題彼此為同層）
+        let k = stack.length;
+        while (k > 0 && !isKnownSection(stack[k - 1])) k--;
+        return stack.slice(0, k).concat(name);
+    }
+    const idx = stack.lastIndexOf(parent);
+    if (idx !== -1) return stack.slice(0, idx + 1).concat(name);
+    return chainFor(parent, stack).concat(name);
+}
+
+/* 子頁面結束後回到上一層的參數（txt 是平鋪輸出，要靠這張表拉回正確區塊）
+   只有當該區塊在目前路徑上時才會拉回；例如 iDRAC 的 Power Button 不受影響 */
+const PARAM_OWNER = {
+    "Number of PXE Devices": "Network Settings",
+    "iSCSI Initiator Name": "Network Settings",
+    "iSCSI Device 1": "Network Settings",
+    "NVMe-oF": "Network Settings",
+    "NVMe-oF Host NQN Mode": "Network Settings",
+    "NVMe-oF Host NQN": "Network Settings",
+    "NVMe-oF Host ID": "Network Settings",
+    "Host Security Key Path": "Network Settings",
+    "Intel TXT": "System Security",
+    "Memory Encryption": "System Security",
+    "Global Memory Integrity": "System Security",
+    "Intel Trust Domain Extensions (TDX)": "System Security",
+    "TME-MT / TDX Key Split": "System Security",
+    "TDX Secure Arbitration Mode (SEAM) Loader": "System Security",
+    "Intel SGX": "System Security",
+    "SGX Package Info In-Band Access": "System Security",
+    "PRMRR Size": "System Security",
+    "SGX QoS": "System Security",
+    "Owner Epochs": "System Security",
+    "Enable Writes to SGXLEPUBKEYHASH from OS/SW": "System Security",
+    "Enable/Disable SGX Auto MP Registration Agent": "System Security",
+    "SGX Factory Reset": "System Security",
+    "Power Button": "System Security",
+    "UEFI Variable Access": "System Security",
+    "In-Band Manageability Interface": "System Security",
+    "Secure Boot": "System Security",
+    "Secure Boot Policy": "System Security",
+    "Secure Boot Mode": "System Security",
+    "UEFI CA Certificate Scope": "System Security"
+};
+function ownerOf(param, stack) {
+    if (PARAM_OWNER[param]) return PARAM_OWNER[param];
+    // Debug Menu 的參數：前面的 Intel Options 等只是子選單連結，參數本身在 Debug Menu
+    const h = PARAM_HOME[param];
+    if (h && h.endsWith(SEP + 'Debug Menu')) return 'Debug Menu';
+    if (/^(?:PXE|HTTP) Device \d+$/.test(param)) return 'Network Settings';
+    if (/^NVMe-oF Subsystem \d+$/.test(param)) return 'Network Settings';
+    if (/^Connection \d+$/.test(param) || param === 'Connection Order') {
+        return nearestInStack(stack, /^iSCSI Device \d+ Settings$/);
+    }
+    return null;
+}
+
+/* 參數別名（F2 畫面名稱 / Redfish 屬性名 → 標準名稱） */
+const PARAM_ALIASES = {
+    "ADDDC Setting": "ADDDC",
+    "DIMM Self Healing (Post Package Repair) on Uncorrectable Memory Error":
+        "DIMM Self-Healing (Post-Package Repair) on Uncorrectable Memory Error",
+    "CeMemoryMode": "RAS CECC Memory Mode",
+    "CeMemoryThresholdDebugValue": "RAS CECC Threshold Debug Value"
+};
+
+/* 數值別名（F2 畫面顯示 → Log 內的值）；另外比對時會忽略空白與大小寫，
+   例如 Soft PPR → SoftPPR、Optimizer Mode → OptimizerMode */
+const VALUE_ALIASES = {
+    "RAS CECC Memory Mode": { "threshold mode with debug values": "CeMemoryModeThresholdDebug" },
+    "Memory Training": { "fast": "MemoryTrainingFast" },
+    "Memory Paging Policy": { "closed paging": "PagingClosed" }
+};
+
+/* 比對用的名稱表（標準名稱 + 別名），最長者優先 */
+const MATCH_KEYS = KNOWN_PARAM_SET.map(p => ({ key: p, canon: p }))
+    .concat(Object.entries(PARAM_ALIASES).map(([a, c]) => ({ key: a, canon: c })))
+    .sort((a, b) => b.key.length - a.key.length)
+    .map(e => ({ key: e.key, low: e.key.toLowerCase(), canon: e.canon }));
+
+/* 每個已知參數所在的區塊（找不到時用於「本次未出現」與骨架表格） */
+const PARAM_HOME = {
+    /* 由 0x10_step16.txt 實際結構產生 */
+    "System Model Name": "System Setup › System BIOS › System Information",
+    "System BIOS Version": "System Setup › System BIOS › System Information",
+    "System Service Tag": "System Setup › System BIOS › System Information",
+    "System Manufacturer": "System Setup › System BIOS › System Information",
+    "System Manufacturer Contact Information": "System Setup › System BIOS › System Information",
+    "System FPGA Version": "System Setup › System BIOS › System Information",
+    "UEFI Compliance Version": "System Setup › System BIOS › System Information",
+    "System Memory Size": "System Setup › System BIOS › Memory Settings",
+    "System Memory Type": "System Setup › System BIOS › Memory Settings",
+    "System Memory Speed": "System Setup › System BIOS › Memory Settings",
+    "Video Memory": "System Setup › System BIOS › Memory Settings",
+    "System Memory Testing": "System Setup › System BIOS › Memory Settings",
+    "Memory Operating Mode": "System Setup › System BIOS › Memory Settings",
+    "Node Interleaving": "System Setup › System BIOS › Memory Settings",
+    "ADDDC": "System Setup › System BIOS › Memory Settings",
+    "Memory Training": "System Setup › System BIOS › Memory Settings",
+    "DIMM Self-Healing (Post-Package Repair) on Uncorrectable Memory Error": "System Setup › System BIOS › Memory Settings",
+    "Correctable Error Logging": "System Setup › System BIOS › Memory Settings",
+    "Memory Paging Policy": "System Setup › System BIOS › Memory Settings",
+    "DIMM Slot 0": "System Setup › System BIOS › Memory Settings › Memory Map Out",
+    "DIMM Slot 1": "System Setup › System BIOS › Memory Settings › Memory Map Out",
+    "DIMM Slot 2": "System Setup › System BIOS › Memory Settings › Memory Map Out",
+    "DIMM Slot 3": "System Setup › System BIOS › Memory Settings › Memory Map Out",
+    "Logical Processor": "System Setup › System BIOS › Processor Settings",
+    "Virtualization Technology": "System Setup › System BIOS › Processor Settings",
+    "Preboot DMA Protection": "System Setup › System BIOS › Processor Settings",
+    "Kernel DMA Protection": "System Setup › System BIOS › Processor Settings",
+    "Directory Mode": "System Setup › System BIOS › Processor Settings",
+    "Adjacent Cache Line Prefetch": "System Setup › System BIOS › Processor Settings",
+    "Hardware Prefetcher": "System Setup › System BIOS › Processor Settings",
+    "DCU Streamer Prefetcher": "System Setup › System BIOS › Processor Settings",
+    "DCU IP Prefetcher": "System Setup › System BIOS › Processor Settings",
+    "Virtual NUMA": "System Setup › System BIOS › Processor Settings",
+    "Sub-NUMA Cluster": "System Setup › System BIOS › Processor Settings",
+    "MADT Core Enumeration": "System Setup › System BIOS › Processor Settings",
+    "UPI Prefetch": "System Setup › System BIOS › Processor Settings",
+    "XPT Prefetch": "System Setup › System BIOS › Processor Settings",
+    "LLC Prefetch": "System Setup › System BIOS › Processor Settings",
+    "Dead Line LLC Allocation": "System Setup › System BIOS › Processor Settings",
+    "Directory AtoS": "System Setup › System BIOS › Processor Settings",
+    "AVX P1": "System Setup › System BIOS › Processor Settings",
+    "SST Performance Profile": "System Setup › System BIOS › Processor Settings",
+    "AVX ICCP Pre-Grant License": "System Setup › System BIOS › Processor Settings",
+    "Dell Controlled Turbo": "System Setup › System BIOS › Processor Settings",
+    "Dell AVX Scaling Technology": "System Setup › System BIOS › Processor Settings",
+    "Optimizer Mode": "System Setup › System BIOS › Processor Settings",
+    "Number of Cores per Processor": "System Setup › System BIOS › Processor Settings",
+    "CPU Physical Address Limit": "System Setup › System BIOS › Processor Settings",
+    "AMP Prefetch": "System Setup › System BIOS › Processor Settings",
+    "Homeless Prefetch": "System Setup › System BIOS › Processor Settings",
+    "Processor Core Speed": "System Setup › System BIOS › Processor Settings",
+    "Family-Model-Stepping": "System Setup › System BIOS › Processor Settings › Processor 0",
+    "Brand": "System Setup › System BIOS › Processor Settings › Processor 0",
+    "Level 2 Cache": "System Setup › System BIOS › Processor Settings › Processor 0",
+    "Level 3 Cache": "System Setup › System BIOS › Processor Settings › Processor 0",
+    "Number of Cores": "System Setup › System BIOS › Processor Settings › Processor 0",
+    "Microcode": "System Setup › System BIOS › Processor Settings › Processor 0",
+    "NVMe Mode": "System Setup › System BIOS › NVMe Settings",
+    "BIOS NVMe Driver": "System Setup › System BIOS › NVMe Settings",
+    "Boot Mode": "System Setup › System BIOS › Boot Settings",
+    "Boot Sequence Retry": "System Setup › System BIOS › Boot Settings",
+    "Generic USB Boot": "System Setup › System BIOS › Boot Settings",
+    "Hard Disk Placeholder": "System Setup › System BIOS › Boot Settings",
+    "Clean Sysprep Variables": "System Setup › System BIOS › Boot Settings",
+    "Interactive Mode": "System Setup › System BIOS › Boot Settings",
+    "UEFI Boot Sequence": "System Setup › System BIOS › Boot Settings › UEFI Boot Settings",
+    "Number of PXE Devices": "System Setup › System BIOS › Network Settings",
+    "PXE Device 1": "System Setup › System BIOS › Network Settings",
+    "PXE Device 2": "System Setup › System BIOS › Network Settings",
+    "PXE Device 3": "System Setup › System BIOS › Network Settings",
+    "PXE Device 4": "System Setup › System BIOS › Network Settings",
+    "Interface": "System Setup › System BIOS › Network Settings › PXE Device 1 Settings",
+    "Protocol": "System Setup › System BIOS › Network Settings › PXE Device 1 Settings",
+    "VLAN": "System Setup › System BIOS › Network Settings › PXE Device 1 Settings",
+    "VLAN ID": "System Setup › System BIOS › Network Settings › PXE Device 1 Settings",
+    "VLAN Priority": "System Setup › System BIOS › Network Settings › PXE Device 1 Settings",
+    "HTTP Device 1": "System Setup › System BIOS › Network Settings",
+    "HTTP Device 2": "System Setup › System BIOS › Network Settings",
+    "HTTP Device 3": "System Setup › System BIOS › Network Settings",
+    "HTTP Device 4": "System Setup › System BIOS › Network Settings",
+    "DHCP": "System Setup › System BIOS › Network Settings › HTTP Device 1 Settings",
+    "IP": "System Setup › System BIOS › Network Settings › HTTP Device 1 Settings",
+    "Subnet Mask": "System Setup › System BIOS › Network Settings › HTTP Device 1 Settings",
+    "Gateway": "System Setup › System BIOS › Network Settings › HTTP Device 1 Settings",
+    "DNS Info via DHCP": "System Setup › System BIOS › Network Settings › HTTP Device 1 Settings",
+    "Primary DNS": "System Setup › System BIOS › Network Settings › HTTP Device 1 Settings",
+    "Secondary DNS": "System Setup › System BIOS › Network Settings › HTTP Device 1 Settings",
+    "URI": "System Setup › System BIOS › Network Settings › HTTP Device 1 Settings",
+    "TLS Authentication Mode": "System Setup › System BIOS › Network Settings › HTTP Device 1 Settings › TLS Authentication",
+    "iSCSI Initiator Name": "System Setup › System BIOS › Network Settings",
+    "iSCSI Device 1": "System Setup › System BIOS › Network Settings",
+    "Connection 1": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings",
+    "Connection 2": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings",
+    "Retry Count": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings › Connection 1 Settings",
+    "Timeout": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings › Connection 1 Settings",
+    "Initiator IP Address": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings › Connection 1 Settings",
+    "Initiator Subnet Mask": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings › Connection 1 Settings",
+    "Initiator Gateway": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings › Connection 1 Settings",
+    "Target Info via DHCP": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings › Connection 1 Settings",
+    "Target Name": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings › Connection 1 Settings",
+    "Target IP Address": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings › Connection 1 Settings",
+    "Target Port": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings › Connection 1 Settings",
+    "Target Boot LUN": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings › Connection 1 Settings",
+    "ISID": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings › Connection 1 Settings",
+    "Authentication Type": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings › Connection 1 Settings",
+    "CHAP Type": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings › Connection 1 Settings",
+    "CHAP Name": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings › Connection 1 Settings",
+    "CHAP Secret": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings › Connection 1 Settings",
+    "Reverse CHAP Name": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings › Connection 1 Settings",
+    "Reverse CHAP Secret": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings › Connection 1 Settings",
+    "Connection Order": "System Setup › System BIOS › Network Settings › iSCSI Device 1 Settings",
+    "User-Accessible USB Ports": "System Setup › System BIOS › Integrated Devices",
+    "iDRAC Direct USB Port": "System Setup › System BIOS › Integrated Devices",
+    "Embedded NICs 1-4": "System Setup › System BIOS › Integrated Devices",
+    "Embedded NICs 5-8": "System Setup › System BIOS › Integrated Devices",
+    "Embedded Video Controller": "System Setup › System BIOS › Integrated Devices",
+    "I/O Snoop Hold-Off Response": "System Setup › System BIOS › Integrated Devices",
+    "Current State of Embedded Video Controller": "System Setup › System BIOS › Integrated Devices",
+    "SR-IOV Global Enable": "System Setup › System BIOS › Integrated Devices",
+    "Empty Slot Unhide": "System Setup › System BIOS › Integrated Devices",
+    "Memory-Mapped I/O Base": "System Setup › System BIOS › Integrated Devices",
+    "PCIe Data Link Feature Exchange": "System Setup › System BIOS › Integrated Devices",
+    "PCIe PTM Support": "System Setup › System BIOS › Integrated Devices",
+    "PCIe Resizable BAR": "System Setup › System BIOS › Integrated Devices",
+    "Slot 21": "System Setup › System BIOS › Integrated Devices › Slot Disablement",
+    "Auto-Discovery Bifurcation": "System Setup › System BIOS › Integrated Devices › Slot Bifurcation",
+    "Serial Communication": "System Setup › System BIOS › Serial Communication",
+    "Serial Port Address": "System Setup › System BIOS › Serial Communication",
+    "External Serial Connector": "System Setup › System BIOS › Serial Communication",
+    "Failsafe Baud Rate": "System Setup › System BIOS › Serial Communication",
+    "Remote Terminal Type": "System Setup › System BIOS › Serial Communication",
+    "System Profile": "System Setup › System BIOS › System Profile Settings",
+    "CPU Power Management": "System Setup › System BIOS › System Profile Settings",
+    "Memory Frequency": "System Setup › System BIOS › System Profile Settings",
+    "Turbo Boost": "System Setup › System BIOS › System Profile Settings",
+    "Energy-Efficient Turbo": "System Setup › System BIOS › System Profile Settings",
+    "C1E": "System Setup › System BIOS › System Profile Settings",
+    "C-States": "System Setup › System BIOS › System Profile Settings",
+    "Memory Patrol Scrub": "System Setup › System BIOS › System Profile Settings",
+    "Memory Refresh Rate": "System Setup › System BIOS › System Profile Settings",
+    "Dynamic Load Line Switch": "System Setup › System BIOS › System Profile Settings",
+    "Latency-Optimized Mode": "System Setup › System BIOS › System Profile Settings",
+    "Energy-Efficient Policy": "System Setup › System BIOS › System Profile Settings",
+    "MONITOR / MWAIT": "System Setup › System BIOS › System Profile Settings",
+    "Workload Profile": "System Setup › System BIOS › System Profile Settings",
+    "CPU Interconnect Bus Link Power Management": "System Setup › System BIOS › System Profile Settings",
+    "PCI ASPM L1 Link Power Management": "System Setup › System BIOS › System Profile Settings",
+    "Workload Configuration": "System Setup › System BIOS › System Profile Settings",
+    "AES-NI": "System Setup › System BIOS › System Security",
+    "SMM Security Mitigation": "System Setup › System BIOS › System Security",
+    "Strong Password": "System Setup › System BIOS › System Security",
+    "System Password": "System Setup › System BIOS › System Security",
+    "Setup Password": "System Setup › System BIOS › System Security",
+    "Password Rotation": "System Setup › System BIOS › System Security",
+    "Maximum Password Age": "System Setup › System BIOS › System Security",
+    "Password History": "System Setup › System BIOS › System Security",
+    "Password Status": "System Setup › System BIOS › System Security",
+    "TPM Security": "System Setup › System BIOS › System Security",
+    "TPM Information": "System Setup › System BIOS › System Security",
+    "TPM Firmware": "System Setup › System BIOS › System Security",
+    "TPM Hierarchy": "System Setup › System BIOS › System Security",
+    "TPM PPI Bypass Provision": "System Setup › System BIOS › System Security › TPM Advanced Settings",
+    "TPM PPI Bypass Clear": "System Setup › System BIOS › System Security › TPM Advanced Settings",
+    "TPM 2.0 Algorithm": "System Setup › System BIOS › System Security › TPM Advanced Settings",
+    "Intel TXT": "System Setup › System BIOS › System Security",
+    "Memory Encryption": "System Setup › System BIOS › System Security",
+    "Global Memory Integrity": "System Setup › System BIOS › System Security",
+    "Intel Trust Domain Extensions (TDX)": "System Setup › System BIOS › System Security",
+    "TME-MT / TDX Key Split": "System Setup › System BIOS › System Security",
+    "TDX Secure Arbitration Mode (SEAM) Loader": "System Setup › System BIOS › System Security",
+    "Intel SGX": "System Setup › System BIOS › System Security",
+    "Power Button": "System Setup › System BIOS › System Security",
+    "UEFI Variable Access": "System Setup › System BIOS › System Security",
+    "In-Band Manageability Interface": "System Setup › System BIOS › System Security",
+    "Secure Boot": "System Setup › System BIOS › System Security",
+    "Secure Boot Policy": "System Setup › System BIOS › System Security",
+    "Secure Boot Mode": "System Setup › System BIOS › System Security",
+    "UEFI CA Certificate Scope": "System Setup › System BIOS › System Security",
+    "Redundant OS Location": "System Setup › System BIOS › Redundant OS Control",
+    "Redundant OS State": "System Setup › System BIOS › Redundant OS Control",
+    "Redundant OS Boot": "System Setup › System BIOS › Redundant OS Control",
+    "System Time": "System Setup › System BIOS › Miscellaneous Settings",
+    "System Date": "System Setup › System BIOS › Miscellaneous Settings",
+    "Time Zone": "System Setup › System BIOS › Miscellaneous Settings",
+    "Daylight Saving Time": "System Setup › System BIOS › Miscellaneous Settings",
+    "Asset Tag": "System Setup › System BIOS › Miscellaneous Settings",
+    "Keyboard NumLock": "System Setup › System BIOS › Miscellaneous Settings",
+    "F1/F2 Prompt on Error": "System Setup › System BIOS › Miscellaneous Settings",
+    "Dell Wyse P25/P45 BIOS Access": "System Setup › System BIOS › Miscellaneous Settings",
+    "Power Cycle Request": "System Setup › System BIOS › Miscellaneous Settings",
+    "ACPI FPDT": "System Setup › System BIOS › Miscellaneous Settings",
+    "Enable NIC": "System Setup › iDRAC Settings › Network › NIC 1",
+    "NIC Selection": "System Setup › iDRAC Settings › Network › NIC 1",
+    "Failover Network": "System Setup › iDRAC Settings › Network › NIC 1",
+    "MAC Address": "System Setup › iDRAC Settings › Network › NIC 1",
+    "Link Tuning": "System Setup › iDRAC Settings › Network › NIC 1",
+    "Auto Dedicated NIC": "System Setup › iDRAC Settings › Network › NIC 1",
+    "Network Speed (Mbps)": "System Setup › iDRAC Settings › Network › NIC 1",
+    "Active NIC Interface": "System Setup › iDRAC Settings › Network › NIC 1",
+    "Duplex Mode": "System Setup › iDRAC Settings › Network › NIC 1",
+    "Enable IPv4": "System Setup › iDRAC Settings › Network › IPv4",
+    "Enable DHCP": "System Setup › iDRAC Settings › Network › IPv4",
+    "Static IP Address": "System Setup › iDRAC Settings › Network › IPv4",
+    "Static Gateway": "System Setup › iDRAC Settings › Network › IPv4",
+    "Static Subnet Mask": "System Setup › iDRAC Settings › Network › IPv4",
+    "Use DHCP to Obtain DNS Server Addresses": "System Setup › iDRAC Settings › Network › IPv4",
+    "Static Preferred DNS Server": "System Setup › iDRAC Settings › Network › IPv4",
+    "Static Alternate DNS Server": "System Setup › iDRAC Settings › Network › IPv4",
+    "Enable IPv6": "System Setup › iDRAC Settings › Network › IPv6",
+    "Address Generation Mode": "System Setup › iDRAC Settings › Network › IPv6",
+    "Enable Auto-Configuration": "System Setup › iDRAC Settings › Network › IPv6",
+    "Static IP Address 1": "System Setup › iDRAC Settings › Network › IPv6",
+    "Static Prefix Length": "System Setup › iDRAC Settings › Network › IPv6",
+    "Link Local Address": "System Setup › iDRAC Settings › Network › IPv6",
+    "IP Address 2": "System Setup › iDRAC Settings › Network › IPv6",
+    "Use DHCPv6 to Obtain DNS Server Addresses": "System Setup › iDRAC Settings › Network › IPv6",
+    "Enable VLAN ID": "System Setup › iDRAC Settings › Network › VLAN",
+    "Priority": "System Setup › iDRAC Settings › Network › VLAN",
+    "Register iDRAC on DNS": "System Setup › iDRAC Settings › Network › Common Settings",
+    "DNS iDRAC Name": "System Setup › iDRAC Settings › Network › Common Settings",
+    "Auto-Configure Domain Name": "System Setup › iDRAC Settings › Network › Common Settings",
+    "Static DNS Domain Name": "System Setup › iDRAC Settings › Network › Common Settings",
+    "Enable IPMI over LAN": "System Setup › iDRAC Settings › Network › IPMI",
+    "Channel Privilege Level Limit": "System Setup › iDRAC Settings › Network › IPMI",
+    "Encryption Key": "System Setup › iDRAC Settings › Network › IPMI",
+    "Enable Platform Event Filter Alerts": "System Setup › iDRAC Settings › Alerts",
+    "Enable Alert Destination 1": "System Setup › iDRAC Settings › Alerts",
+    "Alert Destination 1": "System Setup › iDRAC Settings › Alerts",
+    "Enable Alert Destination 2": "System Setup › iDRAC Settings › Alerts",
+    "Alert Destination 2": "System Setup › iDRAC Settings › Alerts",
+    "Enable Alert Destination 3": "System Setup › iDRAC Settings › Alerts",
+    "Alert Destination 3": "System Setup › iDRAC Settings › Alerts",
+    "Enable Alert Destination 4": "System Setup › iDRAC Settings › Alerts",
+    "Alert Destination 4": "System Setup › iDRAC Settings › Alerts",
+    "Enable Alert Destination 5": "System Setup › iDRAC Settings › Alerts",
+    "Alert Destination 5": "System Setup › iDRAC Settings › Alerts",
+    "Enable Alert Destination 6": "System Setup › iDRAC Settings › Alerts",
+    "Alert Destination 6": "System Setup › iDRAC Settings › Alerts",
+    "Enable Alert Destination 7": "System Setup › iDRAC Settings › Alerts",
+    "Alert Destination 7": "System Setup › iDRAC Settings › Alerts",
+    "Enable Alert Destination 8": "System Setup › iDRAC Settings › Alerts",
+    "Alert Destination 8": "System Setup › iDRAC Settings › Alerts",
+    "Community String": "System Setup › iDRAC Settings › Alerts",
+    "Virtual Media Status": "System Setup › iDRAC Settings › Media & USB Settings › Virtual Media",
+    "USB Management Port Mode": "System Setup › iDRAC Settings › Media & USB Settings › USB Management Port",
+    "USB Server Configuration Profile (SCP)": "System Setup › iDRAC Settings › Media & USB Settings › USB Management Port",
+    "Lifecycle Controller": "System Setup › iDRAC Settings › Lifecycle Controller",
+    "Collect System Inventory on Restart": "System Setup › iDRAC Settings › Lifecycle Controller",
+    "Configuration Validation State": "System Setup › iDRAC Settings › Hardware Configuration Validation",
+    "Power Cap Policy": "System Setup › iDRAC Settings › Power Configuration",
+    "Maximum Power Cap (W)": "System Setup › iDRAC Settings › Power Configuration",
+    "Minimum Power Cap (W)": "System Setup › iDRAC Settings › Power Configuration",
+    "Power Cap (W)": "System Setup › iDRAC Settings › Power Configuration",
+    "Power Supply Capacity Alert": "System Setup › iDRAC Settings › Power Configuration",
+    "Redundancy Policy": "System Setup › iDRAC Settings › Power Configuration › Power Supply Options",
+    "Hot Spare": "System Setup › iDRAC Settings › Power Configuration › Power Supply Options",
+    "Thermal Profile": "System Setup › iDRAC Settings › Thermal",
+    "Fan Speed Offset": "System Setup › iDRAC Settings › Thermal",
+    "Minimum Fan Speed": "System Setup › iDRAC Settings › Thermal",
+    "Data Center Name": "System Setup › iDRAC Settings › System Location",
+    "Aisle Name": "System Setup › iDRAC Settings › System Location",
+    "Rack Name": "System Setup › iDRAC Settings › System Location",
+    "Rack Slot": "System Setup › iDRAC Settings › System Location",
+    "Size of Managed System (U)": "System Setup › iDRAC Settings › System Location",
+    "User ID": "System Setup › iDRAC Settings › User Configuration",
+    "Enable User": "System Setup › iDRAC Settings › User Configuration",
+    "User Name": "System Setup › iDRAC Settings › User Configuration",
+    "LAN User Privilege": "System Setup › iDRAC Settings › User Configuration",
+    "Serial Port User Privilege": "System Setup › iDRAC Settings › User Configuration",
+    "Password": "System Setup › iDRAC Settings › User Configuration",
+    "LOM Pass-Through Configuration": "System Setup › iDRAC Settings › Communications Permissions › OS to iDRAC Pass-Through",
+    "USB Pass-Through Configuration": "System Setup › iDRAC Settings › Communications Permissions › OS to iDRAC Pass-Through",
+    "USB NIC IP Address": "System Setup › iDRAC Settings › Communications Permissions › OS to iDRAC Pass-Through",
+    "Enable Auto-Discovery": "System Setup › iDRAC Settings › Remote Enablement",
+    "Provisioning Server": "System Setup › iDRAC Settings › Remote Enablement",
+    /* txt 沒有、依 F2 畫面 / 功能歸類（NVMe-oF 位置為推定） */
+    "Current State of Memory Operating Mode": "System Setup › System BIOS › Memory Settings",
+    "NVMe-oF": "System Setup › System BIOS › Network Settings",
+    "NVMe-oF Host NQN Mode": "System Setup › System BIOS › Network Settings",
+    "NVMe-oF Host NQN": "System Setup › System BIOS › Network Settings",
+    "NVMe-oF Host ID": "System Setup › System BIOS › Network Settings",
+    "Host Security Key Path": "System Setup › System BIOS › Network Settings",
+    "NVMe-oF Subsystem 1": "System Setup › System BIOS › Network Settings",
+    "NVMe-oF Subsystem 2": "System Setup › System BIOS › Network Settings",
+    "NVMe-oF Subsystem 3": "System Setup › System BIOS › Network Settings",
+    "NVMe-oF Subsystem 4": "System Setup › System BIOS › Network Settings",
+    "Transport Type": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
+    "Host IP Address": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
+    "Host Subnet Mask": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
+    "Host Gateway": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
+    "Subsystem Info via DHCP": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
+    "Subsystem NQN": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
+    "Subsystem Address": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
+    "Subsystem Port": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
+    "Subsystem NID": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
+    "Subsystem Controller ID": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
+    "Security": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
+    "Security Key Path": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
+    "SGX Package Info In-Band Access": "System Setup › System BIOS › System Security",
+    "PRMRR Size": "System Setup › System BIOS › System Security",
+    "SGX QoS": "System Setup › System BIOS › System Security",
+    "Owner Epochs": "System Setup › System BIOS › System Security",
+    "Enable Writes to SGXLEPUBKEYHASH from OS/SW": "System Setup › System BIOS › System Security",
+    "Enable/Disable SGX Auto MP Registration Agent": "System Setup › System BIOS › System Security",
+    "SGX Factory Reset": "System Setup › System BIOS › System Security",
+    "Dell Attribute Overlay": "System Setup › System BIOS › Debug Menu",
+    "CRB Debug Mode": "System Setup › System BIOS › Debug Menu",
+    "Wait time before Connect all (Second)": "System Setup › System BIOS › Debug Menu",
+    "Check for software bugs": "System Setup › System BIOS › Debug Menu",
+    "Max Payload Size": "System Setup › System BIOS › Debug Menu",
+    "Debug Print Level (80000042 recommended)": "System Setup › System BIOS › Debug Menu",
+    "Ignore Console Redirection request from iDRAC": "System Setup › System BIOS › Debug Menu",
+    "Reboot Test Mode": "System Setup › System BIOS › Debug Menu",
+    "Reboot Test Point": "System Setup › System BIOS › Debug Menu",
+    "Reboot Test Count": "System Setup › System BIOS › Debug Menu",
+    "Link Downtrain Reporting": "System Setup › System BIOS › Debug Menu",
+    "Boot Time Post Package Repair": "System Setup › System BIOS › Debug Menu",
+    "Runtime Post Package Repair": "System Setup › System BIOS › Debug Menu",
+    "Spread Spectrum": "System Setup › System BIOS › Debug Menu",
+    "RAS CECC Memory Mode": "System Setup › System BIOS › Debug Menu",
+    "RAS CECC Threshold Debug Value": "System Setup › System BIOS › Debug Menu",
+    "iDRAC IPMI SMA Debug Mode": "System Setup › System BIOS › Debug Menu",
+    "TPM Binding Reset": "System Setup › System BIOS › Debug Menu",
+    "TPM Fake IAK Test": "System Setup › System BIOS › Debug Menu",
+    "Processor Trace Debug": "System Setup › System BIOS › Debug Menu",
+    "Firmware first mode for memory CE": "System Setup › System BIOS › Debug Menu",
+    "Dell Cxl Support": "System Setup › System BIOS › Debug Menu"
+};
+function homeOf(param) {
+    const h = PARAM_HOME[param];
+    return h ? h.split(SEP) : ['System Setup', 'System BIOS', '（未分類）'];
+}
+
+/* 選單原本的順序（區塊 / 參數），補上缺的區塊或參數時依此排序 */
+const SECTION_ORDER = (() => {
+    const m = new Map();
+    Object.values(PARAM_HOME).forEach(h => {
+        const parts = h.split(SEP);
+        for (let i = 1; i <= parts.length; i++) {
+            const k = parts.slice(0, i).join(SEP);
+            if (!m.has(k)) m.set(k, m.size);
+        }
+    });
+    return m;
+})();
+const PARAM_ORDER = new Map(KNOWN_PARAM_SET.map((p, i) => [p, i]));
+const orderOfSection = k => SECTION_ORDER.has(k) ? SECTION_ORDER.get(k) : Infinity;
+
+/* 把一個參數放到它所屬區塊（區塊不存在時自動補上標題） */
+function pathKey(row) { return (row.path || []).join(SEP); }
+
+function insertIntoHierarchy(rows, param, home, extra) {
+    const key = home.join(SEP);
+    let hi = -1;
+    for (let i = 0; i < rows.length; i++) {
+        if (rows[i].type === 'section' && pathKey(rows[i]) === key) hi = i;
+    }
+    if (hi === -1) {
+        // 找最深一層已存在的上層區塊
+        let d = home.length - 1, at = rows.length;
+        for (; d >= 1; d--) {
+            const pk = home.slice(0, d).join(SEP);
+            let si = -1;
+            for (let i = 0; i < rows.length; i++) {
+                if (rows[i].type === 'section' && pathKey(rows[i]) === pk) si = i;
+            }
+            if (si !== -1) {
+                // 放在上層區塊裡、依原本順序排在正確的兄弟區塊之前
+                const newKey = home.slice(0, d + 1).join(SEP);
+                const myOrder = orderOfSection(newKey);
+                let e = si + 1;
+                at = -1;
+                while (e < rows.length) {
+                    const k = pathKey(rows[e]);
+                    if (!(k === pk || k.startsWith(pk + SEP))) break;
+                    if (rows[e].type === 'section' && k.split(SEP).length === d + 1 &&
+                        orderOfSection(k) > myOrder) { at = e; break; }
+                    e++;
+                }
+                if (at === -1) at = e;
+                break;
+            }
+        }
+        if (d < 1) d = 0;
+        const newHeaders = [];
+        for (let j = d; j < home.length; j++) {
+            newHeaders.push({ type: 'section', text: home[j], path: home.slice(0, j + 1), synthetic: true });
+        }
+        rows.splice(at, 0, ...newHeaders);
+        hi = at + newHeaders.length - 1;
+    }
+    // 區塊內依參數原本順序插入
+    const myOrder = PARAM_ORDER.has(param) ? PARAM_ORDER.get(param) : Infinity;
+    let j = hi + 1;
+    while (j < rows.length && rows[j].type === 'data' && pathKey(rows[j]) === key) {
+        const o = PARAM_ORDER.get(rows[j].param);
+        if (o !== undefined && o > myOrder) break;
+        j++;
+    }
+    rows.splice(j, 0, Object.assign({ type: 'data', param, value: '', path: home.slice() }, extra || {}));
+}
+
+function familyOf(path) {
+    if (!path) return 'other';
+    if (path.includes('System BIOS')) return 'bios';
+    if (path.includes('iDRAC Settings')) return 'idrac';
+    if (path.includes('Device Settings')) return 'device';
+    return 'other';
+}
+
 
 /* =========================================================
    初始化枚舉 Map
@@ -824,7 +1483,7 @@ clearPasteBtn.addEventListener('click', () => {
 });
 
 /* =========================================================
-   檔案處理（先嚐試 UTF-8，若含亂碼用 Latin-1 重讀）
+   檔案處理（自動判斷編碼與格式）
    ========================================================= */
 function handleFile(file) {
     const name = (file.name || '').toLowerCase();
@@ -837,23 +1496,44 @@ function handleFile(file) {
         readDocx(file);
     } else if (ext === 'doc') {
         readDoc(file);
-    } else if (ext === 'md' || ext === 'markdown') {
-        readTextAsText(file, text => {
-            const setupText = markdownToSetup(text);
-            doParse(setupText);
-        });
+    } else if (['xlsx', 'xls', 'xlsm', 'csv', 'tsv'].includes(ext)) {
+        readSheet(file, ext);
+    } else if (ext === 'html' || ext === 'htm') {
+        readTextAsText(file, text => doParse(htmlToText(text)));
     } else {
+        // .txt / .log / .md / .json / 其他：一律走文字流程，格式由 prepareText 自動判斷
         readTextAsText(file, text => doParse(text));
     }
 }
 
-function readTextAsText(file, cb) {
-    const reader = new FileReader();
-    reader.onload = e => cb(e.target.result);
-    reader.onerror = () => showNotice('讀取檔案失敗：' + (reader.error && reader.error.message), true);
-    reader.readAsText(file, 'UTF-8');
+/* 自動判斷編碼：BOM → UTF-8 → UTF-16（無 BOM）→ Big5 → Windows-1252 */
+function decodeBuffer(buf) {
+    const b = new Uint8Array(buf);
+    const tryDec = (enc, fatal) => {
+        try { return new TextDecoder(enc, { fatal: !!fatal }).decode(b); } catch (e) { return null; }
+    };
+    if (b.length >= 3 && b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF) return tryDec('utf-8');
+    if (b.length >= 2 && b[0] === 0xFF && b[1] === 0xFE) return tryDec('utf-16le');
+    if (b.length >= 2 && b[0] === 0xFE && b[1] === 0xFF) return tryDec('utf-16be');
+
+    // 無 BOM 的 UTF-16：大量 0x00 出現在奇數或偶數位置
+    const n = Math.min(b.length, 4000);
+    let zEven = 0, zOdd = 0;
+    for (let i = 0; i < n; i++) if (b[i] === 0) (i % 2 ? zOdd++ : zEven++);
+    if (n > 8 && zOdd > n * 0.3) return tryDec('utf-16le');
+    if (n > 8 && zEven > n * 0.3) return tryDec('utf-16be');
+
+    return tryDec('utf-8', true) || tryDec('big5', true) || tryDec('windows-1252') || tryDec('utf-8');
 }
 
+function readTextAsText(file, cb) {
+    const reader = new FileReader();
+    reader.onload = e => cb(decodeBuffer(e.target.result) || '');
+    reader.onerror = () => showNotice('讀取檔案失敗：' + (reader.error && reader.error.message), true);
+    reader.readAsArrayBuffer(file);
+}
+
+/* .docx：段落保留 Tab / 換行；表格每列合併成「欄1<Tab>欄2」一行 */
 function readDocx(file) {
     if (typeof JSZip === 'undefined') {
         showNotice('JSZip 未載入（請確認網路），無法解析 .docx；請改上傳 .txt / .md。', true);
@@ -868,14 +1548,38 @@ function readDocx(file) {
             const xml = await xmlFile.async('string');
             const doc = new DOMParser().parseFromString(xml, 'application/xml');
             const NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
-            const paras = doc.getElementsByTagNameNS(NS, 'p');
-            const lines = [];
-            for (let i = 0; i < paras.length; i++) {
-                const texts = paras[i].getElementsByTagNameNS(NS, 't');
+
+            const pText = p => {
                 let s = '';
-                for (let j = 0; j < texts.length; j++) s += texts[j].textContent;
-                lines.push(s);
-            }
+                const all = p.getElementsByTagNameNS(NS, '*');
+                for (let i = 0; i < all.length; i++) {
+                    const ln = all[i].localName;
+                    if (ln === 't') s += all[i].textContent;
+                    else if (ln === 'tab') s += '\t';
+                    else if (ln === 'br' || ln === 'cr') s += '\n';
+                }
+                return s;
+            };
+            const lines = [];
+            const walk = node => {
+                for (const child of Array.from(node.children || [])) {
+                    const ln = child.localName;
+                    if (ln === 'p') {
+                        lines.push(pText(child));
+                    } else if (ln === 'tbl') {
+                        for (const tr of Array.from(child.children).filter(c => c.localName === 'tr')) {
+                            const cells = Array.from(tr.children)
+                                .filter(c => c.localName === 'tc')
+                                .map(tc => Array.from(tc.getElementsByTagNameNS(NS, 'p')).map(pText).join(' ').trim());
+                            lines.push(cells.join('\t'));
+                        }
+                    } else {
+                        walk(child);
+                    }
+                }
+            };
+            const body = doc.getElementsByTagNameNS(NS, 'body')[0] || doc.documentElement;
+            walk(body);
             doParse(lines.join('\n'));
         } catch (err) {
             console.error(err);
@@ -896,11 +1600,72 @@ function readDoc(file) {
             showNotice('.doc 為舊式二進位格式，前端無法可靠解析。請用 Word 另存為 .docx 或 .txt 後重新上傳。', true);
             return;
         }
-        const text = new TextDecoder('utf-8', { fatal: false }).decode(buf);
-        doParse(text);
+        const text = decodeBuffer(e.target.result) || '';
+        // 有些 .doc 其實是 HTML / RTF 另存
+        doParse(/<html|<body|<table/i.test(text) ? htmlToText(text) : text);
     };
     reader.onerror = () => showNotice('讀取 .doc 失敗。', true);
     reader.readAsArrayBuffer(file);
+}
+
+/* Excel / CSV / TSV（含本工具匯出的 Excel：參數 / 候選值 / 數值 三欄） */
+function readSheet(file, ext) {
+    if (typeof XLSX === 'undefined') {
+        if (ext === 'csv' || ext === 'tsv') { readTextAsText(file, text => doParse(text)); return; }
+        showNotice('Excel 元件未載入（請確認網路），無法解析 .' + ext + '。', true);
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = e => {
+        try {
+            let wb;
+            if (ext === 'csv' || ext === 'tsv') {
+                const text = decodeBuffer(e.target.result) || '';
+                wb = XLSX.read(text, { type: 'string', FS: ext === 'tsv' ? '\t' : undefined });
+            } else {
+                wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+            }
+            const ws = wb.Sheets[wb.SheetNames[0]];
+            const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+            doParse(sheetToText(aoa));
+        } catch (err) {
+            console.error(err);
+            showNotice('試算表解析失敗：' + err.message, true);
+        }
+    };
+    reader.onerror = () => showNotice('讀取試算表失敗。', true);
+    reader.readAsArrayBuffer(file);
+}
+
+function sheetToText(aoa) {
+    let pCol = 0, vCol = 1;
+    const head = (aoa[0] || []).map(c => String(c).trim());
+    const hp = head.findIndex(c => /參數名稱|^parameter|^param|^attribute|^name$/i.test(c));
+    const hv = head.findIndex(c => /數值|^value|current/i.test(c));
+    let start = 0;
+    if (hp !== -1) { pCol = hp; start = 1; }
+    if (hv !== -1) { vCol = hv; start = 1; }
+    const out = [];
+    for (let i = start; i < aoa.length; i++) {
+        const row = aoa[i] || [];
+        const p = String(row[pCol] == null ? '' : row[pCol]).trim();
+        const v = String(row[vCol] == null ? '' : row[vCol]).trim();
+        if (!p && !v) continue;
+        out.push(v ? p + '\t' + v : p);
+    }
+    return out.join('\n');
+}
+
+/* HTML（網頁另存 / 複製）轉純文字：表格每列一行、儲存格以 Tab 分隔 */
+function htmlToText(html) {
+    let s = String(html)
+        .replace(/<(script|style)[\s\S]*?<\/\1>/gi, '')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/(p|div|li|tr|h[1-6]|pre|section|article|table|dt|dd)>/gi, '\n')
+        .replace(/<\/(td|th)>/gi, '\t');
+    const doc = new DOMParser().parseFromString(s, 'text/html');
+    return (doc.body ? doc.body.textContent : s)
+        .split('\n').map(l => l.replace(/\t+\s*$/, '')).join('\n');
 }
 
 function markdownToSetup(text) {
@@ -911,30 +1676,24 @@ function markdownToSetup(text) {
         const line = raw.trim();
         if (!line) { out.push(''); continue; }
 
-        // Markdown 表格行
-        if (line.startsWith('|') && line.endsWith('|')) {
-            let cells = line.slice(1, -1).split('|').map(c => c.trim());
+        // Markdown 表格行（容許只有開頭或只有結尾的 |）
+        if (/^\|.*\|$/.test(line) || (/^\|/.test(line) && line.split('|').length >= 3)) {
+            let inner = line.replace(/^\|/, '').replace(/\|$/, '');
+            let cells = inner.split(/(?<!\\)\|/).map(c => c.replace(/\\\|/g, '|').trim());
             if (cells.length && cells.every(c => /^:?-+:?$/.test(c))) continue;
-            if (cells.length >= 2 && /參數名稱|Parameter/i.test(cells[0])) continue;
+            if (cells.length >= 2 && /參數名稱|^Parameter|^Attribute/i.test(cells[0])) continue;
             if (!cells[0]) continue;
 
-            let param = cells[0];
-            let value = cells.length >= 3 ? cells[2] : (cells[1] || '');
+            let param = cells[0].replace(/\*\*/g, '');
+            let value = cells.length >= 3 ? cells[cells.length - 1] : (cells[1] || '');
+            if (value === '?') value = '';
 
-            const cleaned = param.replace(/^[■▶•\u25a0\u25b6\u2022]+\s*/, '');
-            if (SECTION_TITLES.has(cleaned) || DYN_SECTION_RE.test(cleaned)) {
+            const cleaned = param.replace(/^[■▶•■▶•]+\s*/, '');
+            if (findSectionTitle(cleaned) || DYN_SECTION_RE.test(cleaned)) {
                 out.push(cleaned);
                 continue;
             }
-
-            const combined = (param + ' ' + value).trim();
-            const matched = matchKnownParam(combined);
-            if (matched && matched.length > param.length) {
-                param = matched;
-                value = combined.slice(matched.length).trim();
-            }
-
-            out.push(param + '\t' + value);
+            out.push(value ? param + '\t' + value : param);
             continue;
         }
 
@@ -948,6 +1707,17 @@ function markdownToSetup(text) {
     return out.join('\n');
 }
 
+/* 自動判斷整段文字格式，轉成統一的「一行一項」文字 */
+function prepareText(text) {
+    let t = String(text == null ? '' : text).replace(/^﻿/, '');
+    if (/<\/(td|tr|p|div|table)>/i.test(t) && /<[a-z][^>]*>/i.test(t)) t = htmlToText(t);
+
+    const lines = t.split(/\r?\n/);
+    const mdRows = lines.filter(l => /^\s*\|.*\|\s*$/.test(l)).length;
+    if (mdRows >= 2 || lines.some(l => /^\s*#{1,6}\s+\S/.test(l))) t = markdownToSetup(t);
+    return t;
+}
+
 /* =========================================================
    主解析流程
    ========================================================= */
@@ -956,37 +1726,53 @@ function doParse(text) {
     searchInput.value = '';
     if (filterSelect) filterSelect.value = 'all';
 
-    const rows = parseSystemSetup(text);
+    const result = parseSystemSetup(prepareText(text));
+    let rows = result.rows;
 
-    if (!rows) {
-        infoBar.style.display = 'none';
-        tableContainer.innerHTML = '<div class="placeholder-text">未找到解析內容</div>';
-        showNotice('找不到起始段落「System BIOS」。請確認內容包含 BIOS 選單區段。', true);
-        return;
-    }
-    if (rows.length === 0) {
+    if (rows.filter(r => r.type === 'data').length === 0) {
         infoBar.style.display = 'none';
         tableContainer.innerHTML = '<div class="placeholder-text">無可顯示的參數</div>';
-        showNotice('已找到起始段落，但沒有解析到任何參數。', true);
+        showNotice('沒有解析到任何參數。請確認內容是「參數名稱 + 數值」的格式。', true);
         return;
+    }
+
+    // 沒有區塊標題、或只停在上層標題的已知參數（只貼片段時）→ 搬到它所屬的區塊
+    const orphans = rows.filter(r => {
+        if (r.type !== 'data' || !PARAM_HOME[r.param]) return false;
+        const k = pathKey(r);
+        return !k || PARAM_HOME[r.param].startsWith(k + SEP);
+    });
+    if (orphans.length) {
+        rows = rows.filter(r => !orphans.includes(r));
+        orphans.forEach(r => insertIntoHierarchy(rows, r.param, homeOf(r.param), { value: r.value }));
     }
 
     let unknownCount = 0;
+    const seen = new Set();
     rows.forEach(r => {
         if (r.type === 'data') {
             learnEnum(r.param, r.value);
+            seen.add(r.param);
             if (!KNOWN_PARAM_SET.includes(r.param)) unknownCount++;
         }
     });
+    const dataCount = rows.filter(r => r.type === 'data').length;
+
+    // 本次 Log 沒出現的已知參數：插回它所屬的區塊，數值顯示「?」
+    const missing = KNOWN_PARAM_SET.filter(p => !seen.has(p));
+    missing.forEach(p => insertIntoHierarchy(rows, p, homeOf(p), { value: '', missing: true }));
 
     currentRows = rows;
 
     infoBar.style.display = 'flex';
-    formatTypeSpan.textContent = 'System Setup 區段';
-    const dataCount = rows.filter(r => r.type === 'data').length;
+    formatTypeSpan.textContent = result.foundBios ? 'System Setup 區段' : '片段（未含 System BIOS）';
     rowCountSpan.textContent =
-        `本次解析 ${dataCount} 項參數 ／ 累積已知 ${paramEnumMap.size} 個參數、${countEnumEntries()} 個候選值` +
+        `本次解析 ${dataCount} 項參數 ／ 未出現 ${missing.length} 項 ／ 累積已知 ${paramEnumMap.size} 個參數、${countEnumEntries()} 個候選值` +
         (unknownCount > 0 ? ` ／ ⚠ 未識別 ${unknownCount} 項` : '');
+
+    if (!result.foundBios) {
+        showNotice('內容中沒有「System BIOS」段落，已從第一行開始解析。');
+    }
 
     renderRows(currentRows);
     applyFilters();
@@ -999,122 +1785,295 @@ function countEnumEntries() {
 }
 
 /* =========================================================
-   ★ 預處理單行：剝離項目符號前綴（含亂碼）
+   ★ 預處理單行：剝離項目符號、麵包屑（A → B → C）、下拉符號
    ========================================================= */
 function isBulletPrefix(p) {
     if (p === '' || p === 'o') return true;
     // 不含任何英文字母、數字、中文 → 視為項目符號（包含亂碼）
-    return !/[A-Za-z0-9\u4e00-\u9fff]/.test(p);
+    return !/[A-Za-z0-9一-鿿]/.test(p);
+}
+
+function splitCsvLine(line) {
+    const out = [];
+    let cur = '', q = false;
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (q) {
+            if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+            else if (ch === '"') q = false;
+            else cur += ch;
+        } else if (ch === '"') q = true;
+        else if (ch === ',' || ch === ';') { out.push(cur.trim()); cur = ''; }
+        else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
 }
 
 function preprocessLine(rawLine) {
-    let line = rawLine.replace(/\r/g, '');
+    let line = String(rawLine).replace(/\r/g, '').replace(/﻿/g, '').replace(/[ 　]/g, ' ');
     if (!line.trim()) return { content: '' };
 
-    let content = line;
+    // 去掉行首空白（保留 Tab，Tab 可能是項目符號分隔）
+    let content = line.replace(/^ +/, '');
 
     // 有 tab：取第一個 tab 後的內容（若前綴是項目符號）
     if (content.includes('\t')) {
         const tabIdx = content.indexOf('\t');
         const prefix = content.slice(0, tabIdx).trim();
         const rest = content.slice(tabIdx + 1).trim();
+        if (rest && isBulletPrefix(prefix)) content = rest;
+    } else if (/^[^\sA-Za-z0-9一-鿿"'\[(]/.test(content)) {
+        // 無 tab，但以項目符號開頭（例如「• System BIOS」「■ System Setup」）
+        const m = content.match(/^([^\sA-Za-z0-9一-鿿"'\[(]+)\s*(.+)$/);
+        if (m && m[2]) content = m[2];
+    }
+    content = content.trim();
 
-        if (rest && isBulletPrefix(prefix)) {
-            content = rest;
-        }
-    } else if (/^[^\sA-Za-z0-9\u4e00-\u9fff]/.test(content)) {
-        // 無 tab，但以項目符號開頭（例如「• System BIOS」單空格分隔）
-        const m = content.match(/^([^\sA-Za-z0-9\u4e00-\u9fff]+)\s+(.+)$/);
-        if (m && m[2]) {
-            content = m[2];
-        }
+    // CSV 行："Param","Value"（非 JSON 的 "key": value）
+    if (/^"[^"]*"\s*[,;]/.test(content) && !/^"[^"]*"\s*:/.test(content)) {
+        const cells = splitCsvLine(content).filter(c => c !== '');
+        if (cells.length >= 2) content = cells[0] + '\t' + cells[cells.length - 1];
+        else if (cells.length === 1) content = cells[0];
     }
 
-    return { content: content.trim() };
+    // 麵包屑：F2 → System BIOS → Memory Settings → Param : [Value]
+    if ((/\s(→|->|=>|»)\s|→|\s>\s/.test(content)) && !/^"/.test(content)) {
+        const parts = content.split(/\s*(?:→|->|=>|»)\s*|\s+>\s+/).map(s => s.trim()).filter(Boolean);
+        if (parts.length) content = parts[parts.length - 1];
+    }
+
+    // 結尾的下拉符號
+    content = content.replace(/\s*[▾▼⌄]\s*$/, '').trim();
+
+    return { content };
 }
 
 /* =========================================================
-   解析：定位 System BIOS，往前回看 System Setup
+   解析：定位 System BIOS，往前回看 System Setup；
+   找不到就從第一行開始解析（片段貼上）
    ========================================================= */
 function parseSystemSetup(text) {
-    const lines = text.split(/\r?\n/);
+    const lines = String(text).split(/\r?\n/);
 
-    // 找 System BIOS 行（去除項目符號後精確等於 "System BIOS"）
     let biosIdx = -1;
     for (let i = 0; i < lines.length; i++) {
         const { content } = preprocessLine(lines[i]);
-        if (content === 'System BIOS') {
+        if (content.replace(/[:：]\s*$/, '').toLowerCase() === 'system bios') {
             biosIdx = i;
             break;
         }
     }
-    if (biosIdx === -1) return null;
 
-    // 往前回看 System Setup（允許中間只有空行）
-    let startIdx = biosIdx;
-    for (let j = biosIdx - 1; j >= 0; j--) {
-        const { content } = preprocessLine(lines[j]);
-        if (content === 'System Setup') {
-            startIdx = j;
-            break;
+    let startIdx = 0;
+    if (biosIdx !== -1) {
+        startIdx = biosIdx;
+        for (let j = biosIdx - 1; j >= 0; j--) {
+            const { content } = preprocessLine(lines[j]);
+            if (content.toLowerCase() === 'system setup') { startIdx = j; break; }
+            if (content !== '') break;
         }
-        if (content !== '') break;
     }
 
     const out = [];
+    let stack = [];
     for (let i = startIdx; i < lines.length; i++) {
         const { content } = preprocessLine(lines[i]);
         if (!content) continue;
+        if (!/[A-Za-z0-9一-鿿]/.test(content)) continue;   // 只有標點（{ } [ ] 等）
 
         if (/^iDRAC\s+v[\d.]/i.test(content)) break;
         if (/^©/.test(content)) break;
 
-        const parsed = parseSingleLine(content);
-        if (!parsed) continue;
+        const parsedList = parseLine(content);
+        for (const parsed of parsedList) {
+            if (parsed.type === 'section') {
+                const chain = chainFor(parsed.text, stack);
+                // 上層標題不在內容裡 → 自動補上（例如只貼了 Memory Settings 片段）
+                let c = 0;
+                while (c < stack.length && c < chain.length - 1 && stack[c] === chain[c]) c++;
+                for (let k = c; k < chain.length - 1; k++) {
+                    out.push({ type: 'section', text: chain[k], path: chain.slice(0, k + 1), synthetic: true });
+                }
+                parsed.path = chain;
+                stack = chain;
+                out.push(parsed);
+                continue;
+            }
 
-        // 略過「空值預告行」：下一行是同名參數的有值行
-        if (parsed.type === 'data' && parsed.value === '') {
-            let k = i + 1;
-            while (k < lines.length && preprocessLine(lines[k]).content === '') k++;
-            if (k < lines.length) {
-                const nextContent = preprocessLine(lines[k]).content;
-                if (nextContent.startsWith(parsed.param) && nextContent.length > parsed.param.length) {
-                    const rest = nextContent.slice(parsed.param.length).trim();
-                    if (rest && /^[A-Za-z0-9(]/.test(rest)) continue;
+            // 略過「空值預告行」：下一行是同名參數的有值行
+            if (parsed.value === '') {
+                let k = i + 1;
+                while (k < lines.length && preprocessLine(lines[k]).content === '') k++;
+                if (k < lines.length) {
+                    const nextContent = preprocessLine(lines[k]).content;
+                    const nm = matchKnownParam(nextContent);
+                    const sameName = nm ? nm.param === parsed.param
+                        : nextContent.toLowerCase().startsWith(parsed.param.toLowerCase());
+                    const len = nm ? nm.len : parsed.param.length;
+                    if (sameName && nextContent.length > len) {
+                        const rest = cleanValue(nextContent.slice(len));
+                        if (rest && /^[A-Za-z0-9(]/.test(rest)) continue;
+                    }
                 }
             }
+            const owner = ownerOf(parsed.param, stack);
+            if (owner) {
+                const oi = stack.lastIndexOf(owner);
+                if (oi !== -1 && oi < stack.length - 1) stack = stack.slice(0, oi + 1);
+            }
+            parsed.path = stack.slice();
+            out.push(parsed);
         }
-
-        out.push(parsed);
     }
-    return out;
+    return { rows: out, foundBios: biosIdx !== -1 };
 }
 
 /* =========================================================
-   單行解析
+   Redfish BIOS 屬性名 → F2 顯示名稱
    ========================================================= */
+const REDFISH_ATTR_MAP = {
+    "PPROnUCE": "DIMM Self-Healing (Post-Package Repair) on Uncorrectable Memory Error",
+    "CECriticalSEL": "Correctable Error Logging",
+    "PostPackageRepair": "Boot Time Post Package Repair",
+    "RuntimePostPackageRepair": "Runtime Post Package Repair",
+    "CeMemoryMode": "RAS CECC Memory Mode",
+    "CeMemoryThresholdDebugValue": "RAS CECC Threshold Debug Value",
+    "SystemModelName": "System Model Name",
+    "SystemBiosVersion": "System BIOS Version",
+    "SystemServiceTag": "System Service Tag",
+    "SystemManufacturer": "System Manufacturer",
+    "SerialComm": "Serial Communication",
+    "SysProfile": "System Profile",
+    "LogicalProc": "Logical Processor",
+    "ProcVirtualization": "Virtualization Technology",
+    "BootMode": "Boot Mode",
+    "SecureBoot": "Secure Boot",
+    "TpmSecurity": "TPM Security",
+    "NodeInterleave": "Node Interleaving",
+    "MemTest": "System Memory Testing",
+    "ProcTurboMode": "Turbo Boost",
+    "ProcC1E": "C1E",
+    "ProcCStates": "C-States",
+    "SriovGlobalEnable": "SR-IOV Global Enable",
+    "GenericUsbBoot": "Generic USB Boot"
+};
+
+/* JSON 片段："Key": "Value", "Key2": 8 */
+const JSON_PAIR_RE = /"([A-Za-z0-9_.@#-]+)"\s*:\s*("((?:[^"\\]|\\.)*)"|-?\d+(?:\.\d+)?|true|false|null)/g;
+
+function parseJsonPairs(line) {
+    if (!/"[A-Za-z0-9_.@#-]+"\s*:/.test(line)) return null;
+    const rows = [];
+    let m;
+    JSON_PAIR_RE.lastIndex = 0;
+    while ((m = JSON_PAIR_RE.exec(line)) !== null) {
+        const key = m[1];
+        if (/^@odata|^@|Description$|^Id$|^Name$|^AttributeRegistry$/.test(key)) continue;
+        let val = m[3] !== undefined ? m[3] : m[2];
+        if (val === 'null') val = '';
+        const param = REDFISH_ATTR_MAP[key] || findKnownParamExact(key) || key;
+        rows.push({ type: 'data', param, value: cleanValue(val) });
+    }
+    return rows.length ? rows : null;
+}
+
+/* =========================================================
+   單行解析（一行可能產生多筆，例如 JSON）
+   ========================================================= */
+function parseLine(line) {
+    const json = parseJsonPairs(line);
+    const list = json || [parseSingleLine(line)].filter(Boolean);
+    list.forEach(r => { if (r.type === 'data') r.value = finalizeValue(r.param, r.value); });
+    return list;
+}
+
+/* 多欄（參數 / 候選值 / 數值）取最後一欄；大小寫對齊已知候選值 */
+function finalizeValue(param, v) {
+    let s = String(v == null ? '' : v);
+    if (s.includes('\t')) {
+        let segs = s.split('\t').map(x => x.trim()).filter(Boolean);
+        // 本工具匯出的 Excel 最後一欄是「所屬區塊」（含 ›），不是數值
+        if (segs.length >= 2 && segs[segs.length - 1].includes('›')) segs = segs.slice(0, -1);
+        s = segs.length ? segs[segs.length - 1] : '';
+    }
+    s = cleanValue(s);
+    const va = VALUE_ALIASES[param];
+    if (s && va && va[s.toLowerCase()]) return va[s.toLowerCase()];
+    const set = paramEnumMap.get(param);
+    if (s && set && !set.has(s)) {
+        const norm = x => x.replace(/\s+/g, '').toLowerCase();
+        const hit = Array.from(set).find(x => norm(x) === norm(s));
+        if (hit) s = hit;
+    }
+    return s;
+}
+
+/* 數值清理：去掉開頭分隔符、外層 [ ] / 引號、結尾逗號、「?」 */
+function cleanValue(v) {
+    let s = String(v == null ? '' : v).replace(/[ 　]/g, ' ').trim();
+    s = s.replace(/^(?:\.{2,}|…+)\s*/, '').trim();                // F2 畫面的「......」引導點
+    s = s.replace(/^(?:[=：,;|\t]|:(?!:))+\s*/, '').trim();   // 保留 IPv6 的「::」
+    s = s.replace(/\s*[,;|]+$/, '').trim();
+    s = s.replace(/\s*[▾▼⌄]$/, '').trim();
+    for (let k = 0; k < 2; k++) {
+        const m = s.match(/^\[(.*)\]$/) || s.match(/^"(.*)"$/) || s.match(/^'(.*)'$/) ||
+                  s.match(/^<(.*)>$/) || s.match(/^「(.*)」$/);
+        if (m) s = m[1].trim();
+    }
+    if (s === '?' || s === '-' || s === '—') s = '';
+    return s;
+}
+
+function cleanParam(p) {
+    return String(p).replace(/\*\*/g, '').replace(/\s*[:=：|]+\s*$/, '').trim();
+}
+
+function findSectionTitle(line) {
+    const key = String(line).replace(/[:：]\s*$/, '').trim().toLowerCase();
+    return SECTION_TITLES_LOWER.get(key) || null;
+}
+
 function parseSingleLine(line) {
-    if (SECTION_TITLES.has(line)) {
-        return { type: 'section', text: line, level: sectionLevel(line) };
-    }
-    if (DYN_SECTION_RE.test(line)) {
-        return { type: 'section', text: line, level: 3 };
-    }
+    const sec = findSectionTitle(line);
+    if (sec) return { type: 'section', text: sec };
+    if (DYN_SECTION_RE.test(line)) return { type: 'section', text: line };
 
     let m = line.match(DYN_PARAM_RE);
-    if (m && m[2].trim() !== '') {
-        return { type: 'data', param: m[1].trim(), value: m[2].trim() };
+    if (m && m[2].trim() !== '' && !/^\s*Settings$/i.test(m[2])) {
+        const v = cleanValue(m[2]);
+        // 「Slot 21: Enabled」之類
+        return { type: 'data', param: m[1].trim(), value: v };
     }
 
     const hit = matchKnownParam(line);
     if (hit !== null) {
-        return { type: 'data', param: hit, value: line.slice(hit.length).trim() };
+        return { type: 'data', param: hit.param, value: cleanValue(line.slice(hit.len)) };
     }
 
     m = line.match(ALERT_RE);
-    if (m) {
-        return { type: 'data', param: m[1].trim(), value: m[2].trim() };
+    if (m) return { type: 'data', param: m[1].trim(), value: cleanValue(m[2]) };
+
+    // 未知參數：Tab 分隔
+    if (line.includes('\t')) {
+        const idx = line.indexOf('\t');
+        const p = cleanParam(line.slice(0, idx));
+        if (p) return { type: 'data', param: p, value: cleanValue(line.slice(idx + 1)) };
     }
+
+    // 未知參數：F2 畫面「Name ........ <Value>」
+    m = line.match(/^(.+?)\s*(?:\.{3,}|…+)\s*(.*)$/);
+    if (m && cleanParam(m[1])) return { type: 'data', param: cleanParam(m[1]), value: cleanValue(m[2]) };
+
+    // 未知參數：「Key: Value」「Key = Value」（排除網址 / 時間）
+    m = line.match(/^([A-Za-z][^:=：]{1,80}?)\s*(?:[:：]|=)\s*(.+)$/);
+    if (m && !/^\/\//.test(m[2]) && !/^\d{1,2}(:\d{2})?$/.test(m[2].trim())) {
+        return { type: 'data', param: cleanParam(m[1]), value: cleanValue(m[2]) };
+    }
+
+    // 未知參數：兩個以上空白分隔
+    m = line.match(/^(\S.*?\S)\s{2,}(\S.*)$/);
+    if (m) return { type: 'data', param: cleanParam(m[1]), value: cleanValue(m[2]) };
 
     const fallbackPatterns = [
         /^(.*?)(\(Not captured\))$/,
@@ -1124,26 +2083,28 @@ function parseSingleLine(line) {
     ];
     for (const re of fallbackPatterns) {
         const fm = line.match(re);
-        if (fm && fm[1].trim().length > 0) {
-            return { type: 'data', param: fm[1].trim(), value: fm[2].trim() };
+        if (fm && cleanParam(fm[1]).length > 0) {
+            return { type: 'data', param: cleanParam(fm[1]), value: cleanValue(fm[2]) };
         }
     }
 
-    return { type: 'section', text: line, level: 3 };
+    return { type: 'section', text: line.replace(/[:：]\s*$/, '') };
 }
 
+/* 已知參數比對：不分大小寫，回傳標準名稱（最長者優先） */
+/* 回傳 { param: 標準名稱, len: 在這行中比對到的長度 }（含別名） */
 function matchKnownParam(line) {
-    for (let i = 0; i < SORTED_PARAMS.length; i++) {
-        const p = SORTED_PARAMS[i];
-        if (line.startsWith(p)) return p;
+    const low = String(line).toLowerCase();
+    for (let i = 0; i < MATCH_KEYS.length; i++) {
+        if (low.startsWith(MATCH_KEYS[i].low)) return { param: MATCH_KEYS[i].canon, len: MATCH_KEYS[i].key.length };
     }
     return null;
 }
 
-function sectionLevel(text) {
-    if (text === 'System Setup') return 1;
-    if (text === 'System BIOS' || text === 'iDRAC Settings') return 2;
-    return 3;
+function findKnownParamExact(name) {
+    const low = String(name).toLowerCase();
+    const hit = MATCH_KEYS.find(e => e.low === low);
+    return hit ? hit.canon : null;
 }
 
 /* =========================================================
@@ -1187,9 +2148,23 @@ function looksLikeEnum(v) {
 }
 
 /* =========================================================
-   渲染
+   渲染（含階層標題）
    ========================================================= */
+function subtreeCounts(rows) {
+    const cnt = new Map();
+    rows.forEach(r => {
+        if (r.type !== 'data') return;
+        const p = r.path || [];
+        for (let i = 1; i <= p.length; i++) {
+            const k = p.slice(0, i).join(SEP);
+            cnt.set(k, (cnt.get(k) || 0) + 1);
+        }
+    });
+    return cnt;
+}
+
 function renderRows(rows) {
+    const cnt = subtreeCounts(rows);
     let html = `
         <table id="dataTable">
             <thead>
@@ -1202,30 +2177,43 @@ function renderRows(rows) {
     `;
 
     rows.forEach(row => {
+        const path = row.path || [];
+        const key = path.join(SEP);
+        const fam = familyOf(path);
+
         if (row.type === 'section') {
-            const lvl = Math.min(Math.max(row.level || 3, 1), 3);
+            const depth = Math.max(path.length - 1, 0);
+            const d = Math.min(depth, 3);
+            const crumbs = depth >= 2 ? path.slice(1, -1) : [];
+            const crumbHtml = crumbs.length
+                ? `<span class="crumb">${crumbs.map(escapeHtml).join(' › ')} ›</span>`
+                : '';
+            const n = cnt.get(key) || 0;
             html += `
-                <tr class="section-header sec-lvl-${lvl}">
-                    <td colspan="2">${escapeHtml(row.text)}</td>
+                <tr class="section-header sec-d${d} fam-${fam}" data-path="${escapeHtml(key)}">
+                    <td colspan="2" style="padding-left:${8 + depth * 14}px">${crumbHtml}<span class="sec-name">${escapeHtml(row.text)}</span>${n ? `<span class="sec-count">${n} 項</span>` : ''}</td>
                 </tr>
             `;
             return;
         }
 
+        const depth = path.length;
         const isUnknown = !KNOWN_PARAM_SET.includes(row.param);
         const hasValue = row.value && row.value !== '(Not captured)' && row.value.trim() !== '';
-        const labelHtml = buildParamLabel(row.param, isUnknown);
+        let labelHtml = buildParamLabel(row.param, isUnknown);
+        if (row.missing) labelHtml += ' <span class="missing-flag" title="這份 Log 沒有這個參數">未出現</span>';
         const valHtml = hasValue
             ? escapeHtml(row.value)
             : '<span class="unknown-value">?</span>';
 
-        const cls = ['data-row'];
+        const cls = ['data-row', 'fam-' + fam];
         if (isUnknown) cls.push('unknown-row');
         if (!hasValue) cls.push('no-value');
+        if (row.missing) cls.push('missing-row');
 
         html += `
-            <tr class="${cls.join(' ')}">
-                <td class="param-cell">${labelHtml}</td>
+            <tr class="${cls.join(' ')}" data-path="${escapeHtml(key)}" title="${escapeHtml(path.slice(1).join(' › '))}">
+                <td class="param-cell" style="padding-left:${8 + depth * 14}px">${labelHtml}</td>
                 <td class="val-cell">${valHtml}</td>
             </tr>
         `;
@@ -1247,35 +2235,18 @@ function buildParamLabel(param, isUnknown) {
 }
 
 /* =========================================================
-   骨架表格（未解析前）
+   骨架表格（未解析前）：依階層列出所有已知參數
    ========================================================= */
+function buildTemplateRows() {
+    const rows = [];
+    KNOWN_PARAM_SET.forEach(p => insertIntoHierarchy(rows, p, homeOf(p), { value: '' }));
+    return rows;
+}
+
 function renderSkeleton() {
     if (currentRows.length > 0) return;
-
-    let html = `
-        <table id="dataTable">
-            <thead>
-                <tr>
-                    <th style="width: 50%;">參數名稱 (Parameter) <span style="font-weight:400;opacity:.8;">［候選值］</span></th>
-                    <th style="width: 50%;">數值 (Value)</th>
-                </tr>
-            </thead>
-            <tbody>
-    `;
-
-    KNOWN_PARAM_SET.forEach(p => {
-        html += `
-            <tr class="data-row">
-                <td class="param-cell">${buildParamLabel(p)}</td>
-                <td class="val-cell"><span class="unknown-value">?</span></td>
-            </tr>
-        `;
-    });
-
-    html += `</tbody></table>`;
-    tableContainer.innerHTML = html;
-
-    showNotice('尚未載入任何 Log — 下方為已知參數骨架，數值皆顯示為「?」。左側［］內為已累積的候選值。');
+    renderRows(buildTemplateRows());
+    showNotice('尚未載入任何 Log — 下方為已知參數骨架（依選單階層），數值皆顯示為「?」。左側［］內為已累積的候選值。');
 }
 
 function showNotice(msg, isError) {
@@ -1283,8 +2254,32 @@ function showNotice(msg, isError) {
 }
 
 /* =========================================================
-   即時搜尋
+   即時搜尋 / 篩選（符合的參數，其上層標題全部保留）
    ========================================================= */
+function rowMatches(row, filter, mode) {
+    const hasValue = row.value && row.value !== '(Not captured)' && row.value.trim() !== '';
+    const isUnknown = !KNOWN_PARAM_SET.includes(row.param);
+    if (filter) {
+        const hay = [row.param, row.value, (row.path || []).join(' '),
+            Array.from(paramEnumMap.get(row.param) || []).join(' ')].join(' ').toLowerCase();
+        if (!hay.includes(filter)) return false;
+    }
+    if (mode === 'value') return hasValue;
+    if (mode === 'empty') return !hasValue;
+    if (mode === 'unknown') return isUnknown;
+    if (mode === 'missing') return !!row.missing;
+    return true;
+}
+
+function ancestorKeys(keys) {
+    const set = new Set();
+    keys.forEach(k => {
+        const parts = k.split(SEP);
+        for (let i = 1; i <= parts.length; i++) set.add(parts.slice(0, i).join(SEP));
+    });
+    return set;
+}
+
 function applyFilters() {
     const filter = searchInput.value.trim().toLowerCase();
     const mode = filterSelect ? filterSelect.value : 'all';
@@ -1292,33 +2287,37 @@ function applyFilters() {
     if (!tbody) return;
     const trs = Array.from(tbody.children);
 
-    const noFilter = !filter && mode === 'all';
-    const marks = trs.map(tr => {
-        if (tr.classList.contains('section-header')) return { tr, isSection: true, show: false };
-        let show = true;
-        if (filter) show = tr.textContent.toLowerCase().includes(filter);
-        if (show && mode === 'value') show = !tr.classList.contains('no-value');
-        else if (show && mode === 'empty') show = tr.classList.contains('no-value');
-        else if (show && mode === 'unknown') show = tr.classList.contains('unknown-row');
-        return { tr, isSection: false, show };
-    });
-
-    if (noFilter) {
-        marks.forEach(m => { m.tr.style.display = ''; });
+    if (!filter && mode === 'all') {
+        trs.forEach(tr => { tr.style.display = ''; });
         return;
     }
 
-    let anyVisible = false;
-    for (let i = marks.length - 1; i >= 0; i--) {
-        const m = marks[i];
-        if (m.isSection) {
-            m.tr.style.display = anyVisible ? '' : 'none';
-            anyVisible = false;
-        } else {
-            m.tr.style.display = m.show ? '' : 'none';
-            if (m.show) anyVisible = true;
+    // 標題本身符合搜尋 → 整個區塊顯示
+    const secHit = filter
+        ? currentRows.filter(r => r.type === 'section' && r.text.toLowerCase().includes(filter)).map(pathKey)
+        : [];
+
+    const shownKeys = [];
+    const dataRows = currentRows.filter(r => r.type === 'data');
+    let di = 0;
+    trs.forEach(tr => {
+        if (tr.classList.contains('section-header')) return;
+        const row = dataRows[di++];
+        const k = tr.dataset.path || '';
+        let show = row ? rowMatches(row, filter, mode) : false;
+        if (!show && row && secHit.length && rowMatches(row, '', mode)) {
+            show = secHit.some(s => k === s || k.startsWith(s + SEP));
         }
-    }
+        tr.style.display = show ? '' : 'none';
+        if (show) shownKeys.push(k);
+    });
+
+    const keep = ancestorKeys(shownKeys);
+    trs.forEach(tr => {
+        if (tr.classList.contains('section-header')) {
+            tr.style.display = keep.has(tr.dataset.path || '') ? '' : 'none';
+        }
+    });
 }
 
 searchInput.addEventListener('input', applyFilters);
@@ -1329,26 +2328,27 @@ function getFilteredRows() {
     const mode = filterSelect ? filterSelect.value : 'all';
     if (!filter && mode === 'all') return currentRows;
 
-    return currentRows.filter(row => {
-        if (row.type === 'section') return false;
-        const p = (row.param || '').toLowerCase();
-        const v = (row.value || '').toLowerCase();
-        if (filter && !p.includes(filter) && !v.includes(filter)) return false;
-        const hasValue = row.value && row.value !== '(Not captured)' && row.value.trim() !== '';
-        const isUnknown = !KNOWN_PARAM_SET.includes(row.param);
-        if (mode === 'value') return hasValue;
-        if (mode === 'empty') return !hasValue;
-        if (mode === 'unknown') return isUnknown;
-        return true;
+    const secHit = filter
+        ? currentRows.filter(r => r.type === 'section' && r.text.toLowerCase().includes(filter)).map(pathKey)
+        : [];
+    const shown = new Set();
+    currentRows.forEach(r => {
+        if (r.type !== 'data') return;
+        const k = pathKey(r);
+        let ok = rowMatches(r, filter, mode);
+        if (!ok && secHit.length && rowMatches(r, '', mode)) ok = secHit.some(s => k === s || k.startsWith(s + SEP));
+        if (ok) shown.add(r);
     });
+    const keep = ancestorKeys(Array.from(shown).map(pathKey));
+    return currentRows.filter(r => r.type === 'section' ? keep.has(pathKey(r)) : shown.has(r));
 }
 
 /* =========================================================
-   複製 Markdown
+   複製 Markdown（標題層級 = 選單層級）
    ========================================================= */
 copyMdBtn.addEventListener('click', async () => {
     const rows = getFilteredRows();
-    if (rows.length === 0) {
+    if (rows.filter(r => r.type === 'data').length === 0) {
         alert('目前沒有可複製的資料！');
         return;
     }
@@ -1361,7 +2361,8 @@ copyMdBtn.addEventListener('click', async () => {
     rows.forEach(row => {
         if (row.type === 'section') {
             if (inTable) { mdLines.push(''); inTable = false; }
-            const hashes = '#'.repeat(Math.min(Math.max((row.level || 3) + 1, 2), 4));
+            const depth = Math.max((row.path || []).length - 1, 0);
+            const hashes = '#'.repeat(Math.min(depth + 2, 6));
             mdLines.push(`${hashes} ${row.text}\n`);
         } else {
             if (!inTable) {
@@ -1400,11 +2401,11 @@ copyMdBtn.addEventListener('click', async () => {
 });
 
 /* =========================================================
-   匯出 Excel
+   匯出 Excel（多一欄「所屬區塊」）
    ========================================================= */
 document.getElementById('exportExcelBtn').addEventListener('click', () => {
     const rows = getFilteredRows();
-    if (rows.length === 0) {
+    if (rows.filter(r => r.type === 'data').length === 0) {
         alert('目前沒有可匯出的資料！');
         return;
     }
@@ -1413,26 +2414,29 @@ document.getElementById('exportExcelBtn').addEventListener('click', () => {
         return;
     }
 
-    const aoa = [['參數名稱 (Parameter)', '候選值 (Enum)', '數值 (Value)']];
+    const aoa = [['參數名稱 (Parameter)', '候選值 (Enum)', '數值 (Value)', '所屬區塊 (Section)']];
 
     rows.forEach(row => {
+        const path = row.path || [];
+        const where = path.slice(1).join(' › ');
         if (row.type === 'section') {
-            const indent = (row.level || 3) === 1 ? '■ ' : ((row.level || 3) === 2 ? '  ▶ ' : '    • ');
-            aoa.push([`${indent}${row.text}`, '', '']);
+            const depth = Math.max(path.length - 1, 0);
+            const indent = depth === 0 ? '■ ' : (depth === 1 ? '▶ ' : '  '.repeat(depth - 1) + '• ');
+            aoa.push([`${indent}${row.text}`, '', '', where]);
         } else {
             const set = paramEnumMap.get(row.param);
             const enumStr = set ? Array.from(set).sort((a, b) => a.localeCompare(b)).join(', ') : '';
             const hasValue = row.value && row.value !== '(Not captured)';
-            aoa.push([row.param, enumStr, hasValue ? row.value : '?']);
+            aoa.push([row.param, enumStr, hasValue ? row.value : '?', where]);
         }
     });
 
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [{ wch: 52 }, { wch: 44 }, { wch: 44 }];
+    ws['!cols'] = [{ wch: 52 }, { wch: 44 }, { wch: 36 }, { wch: 48 }];
     XLSX.utils.book_append_sheet(wb, ws, 'System Setup');
 
-    const suffix = searchInput.value.trim() ? '_filtered' : '';
+    const suffix = (searchInput.value.trim() || (filterSelect && filterSelect.value !== 'all')) ? '_filtered' : '';
     XLSX.writeFile(wb, `${currentBaseFileName}${suffix}.xlsx`);
 });
 
