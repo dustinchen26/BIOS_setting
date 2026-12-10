@@ -208,6 +208,16 @@
         display: inline-block; background: #e9ecef; color: #6c757d; border: 1px solid #ced4da;
         border-radius: 3px; font-size: 10.5px; padding: 0 4px; margin-left: 4px; font-weight: 600;
     }
+    .source-picker {
+        display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        background: #eef4ff; border: 1px solid #b6d4fe; border-radius: 4px;
+        padding: 6px 10px; margin-bottom: 10px; font-size: 12px; color: #084298;
+    }
+    .source-picker select { max-width: 520px; }
+    .raw-flag {
+        display: inline-block; background: #f1f3f5; color: #495057; border: 1px solid #ced4da;
+        border-radius: 3px; font-size: 10.5px; padding: 0 4px; margin-left: 4px; font-weight: 600;
+    }
     .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; color: #495057; margin: 0 0 8px; }
     .legend span { display: inline-flex; align-items: center; gap: 4px; }
     .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
@@ -274,13 +284,19 @@
 <div class="container">
     <div class="header-row">
         <h2>BIOS / iDRAC System Setup 參數檢視器 <span class="ver-badge">v2</span></h2>
-        <span class="badge-hint">解析範圍：<b>System Setup → System BIOS</b> 起｜支援 .txt / .log / .md / .docx / .doc / .html / .json / .csv / .xlsx</span>
+        <span class="badge-hint">解析範圍：<b>System Setup → System BIOS</b> 起｜支援 .txt / .md / .docx / .html / .json / .csv / .xlsx / TSR .zip</span>
     </div>
 
         <div class="upload-area" id="dropZone">
         <span class="upload-btn">選擇檔案</span>
-        <span>點擊或拖曳 System Setup 檔案至此處（支援 .txt / .log / .md / .docx / .doc / .html / .json / .csv / .xlsx）</span>
-        <input type="file" id="fileInput" accept=".txt,.log,.text,.md,.markdown,.doc,.docx,.html,.htm,.json,.csv,.tsv,.xlsx,.xls,.xlsm">
+        <span>點擊或拖曳 System Setup 檔案至此處（支援 .txt / .md / .docx / .html / .csv / .xlsx，以及 TSR .zip、BIOS 屬性 .json）</span>
+        <input type="file" id="fileInput" accept=".txt,.log,.text,.md,.markdown,.doc,.docx,.html,.htm,.json,.csv,.tsv,.xlsx,.xls,.xlsm,.zip,.gz,.tgz,.tar">
+    </div>
+
+    <div class="source-picker" id="sourcePicker" style="display:none;">
+        <span id="sourceCount">壓縮檔內找到多個來源：</span>
+        <select id="sourceSelect" class="filter-select"></select>
+        <span class="badge-hint">切換即可比較不同步驟的 BIOS 設定</span>
     </div>
 
     <div class="paste-panel">
@@ -382,17 +398,17 @@ const PRELOADED_ENUMS = {
     "Current State of Memory Operating Mode": ["OptimizerMode"],
 
     /* Debug Menu（依 F2 截圖；0x8 TC-176878 sPPR / hPPR 切換）
-       PPR 與 RAS CECC 用 Log / Redfish 的值；SystemPPR 由畫面「System PPR」推得
-       其餘項目尚無 Log，先用 F2 畫面上的顯示值 */
+       值一律用 TSR / Redfish 的寫法（F2 畫面顯示值靠 VALUE_ALIASES 對應）
+       SystemPPR 由畫面「System PPR」推得；Spread Spectrum 在 TSR 找不到對應屬性，先用畫面值 */
     "Dell Attribute Overlay": ["Enabled"],
     "CRB Debug Mode": ["Disabled"],
     "Wait time before Connect all (Second)": ["0"],
     "Check for software bugs": ["Auto"],
-    "Max Payload Size": ["256 Bytes"],
+    "Max Payload Size": ["256"],
     "Debug Print Level (80000042 recommended)": ["80000042"],
     "Ignore Console Redirection request from iDRAC": ["Disabled"],
-    "Reboot Test Mode": ["Off"],
-    "Reboot Test Point": ["Memory Init Complete"],
+    "Reboot Test Mode": ["RebootTestModeOff"],
+    "Reboot Test Point": ["RebootTestPointMemInit"],
     "Reboot Test Count": ["0"],
     "Link Downtrain Reporting": ["Enabled"],
     "Boot Time Post Package Repair": ["SoftPPR", "HardPPR", "SystemPPR", "Disabled"],
@@ -845,6 +861,90 @@ const SECTION_TITLES = new Set([
     "NVMe Physical Presence GPIO Mapping"
 ]);
 
+
+/* =========================================================
+   ★ TSR 官方 System Setup 版面（取自 TSR viewer.html，iDRAC 2.10.09.11）
+   s: [區塊名稱, 上層索引]；i: [區塊索引, F2 標籤, 屬性鍵]
+   屬性鍵格式：BIOS.Setup.1-1:Attr、iDRAC.Embedded.1#Group.1#Attr、
+              System.Embedded.1#…、LifecycleController.Embedded.1#…
+   ========================================================= */
+const TSR_LAYOUT = {"s":[["System Setup",-1],["System BIOS",0],["System Information",1],["Memory Settings",1],["Memory Map Out",3],["CXL Memory",3],["Processor Settings",1],["Dell Controlled Turbo",6],["Processor 0",6],["SATA Settings",1],["NVMe Settings",1],["Boot Settings",1],["UEFI Boot Settings",11],["Network Settings",1],["PXE Device 1 Settings",13],["PXE Device 2 Settings",13],["PXE Device 3 Settings",13],["PXE Device 4 Settings",13],["HTTP Device 1 Settings",13],["TLS Authentication",18],["HTTP Device 2 Settings",13],["TLS Authentication",20],["HTTP Device 3 Settings",13],["TLS Authentication",22],["HTTP Device 4 Settings",13],["TLS Authentication",24],["iSCSI Device 1 Settings",13],["Connection 1 Settings",26],["Connection 2 Settings",26],["Integrated Devices",1],["Slot Disablement",29],["Slot Bifurcation",29],["Serial Communication",1],["Embedded Server Management",1],["System Profile Settings",1],["System Security",1],["TPM Advanced Settings",35],["TCM",35],["Redundant OS Control",1],["Miscellaneous Settings",1],["iDRAC Settings",0],["System Summary",40],["System Event Log",40],["Network",40],["NIC 1",43],["IPv4",44],["IPv6",44],["VLAN",44],["OCP Slot Power When Host Off (S5 State)",43],["Common Settings",43],["IPMI",43],["Alerts",40],["Front Panel Security",40],["Media & USB Settings",40],["Virtual Media",53],["vFlash Media",53],["USB Management Port",53],["Lifecycle Controller",40],["Hardware Configuration Validation",40],["Power Configuration",40],["Power Supply Options",59],["Hot Spare",59],["Thermal",40],["System Location",40],["User Configuration",40],["Smart Card",40],["Communications Permissions",40],["OS to iDRAC Pass-Through",66],["Remote Enablement",40]],"i":[[2,"System Model Name","BIOS.Setup.1-1:SystemModelName"],[2,"System BIOS Version","BIOS.Setup.1-1:SystemBiosVersion"],[2,"System Service Tag","BIOS.Setup.1-1:SystemServiceTag"],[2,"System Manufacturer","BIOS.Setup.1-1:SystemManufacturer"],[2,"System Manufacturer Contact Information","BIOS.Setup.1-1:SysMfrContactInfo"],[2,"System CPLD Version","BIOS.Setup.1-1:SystemCpldVersion"],[2,"Secondary System CPLD Version","BIOS.Setup.1-1:SystemCpld2Version"],[2,"System FPGA Version","BIOS.Setup.1-1:SystemFpgaVersion"],[2,"Secondary System FPGA Version","BIOS.Setup.1-1:SystemFpga2Version"],[2,"UEFI Compliance Version","BIOS.Setup.1-1:UefiComplianceVersion"],[2,"AGESA Version","BIOS.Setup.1-1:AgesaVersion"],[2,"SMU Version","BIOS.Setup.1-1:SmuVersion"],[2,"DXIO Version","BIOS.Setup.1-1:DxioVersion"],[2,"MPIO Version","BIOS.Setup.1-1:MpioVersion"],[3,"System Memory Size","BIOS.Setup.1-1:SysMemSize"],[3,"System Memory Type","BIOS.Setup.1-1:SysMemType"],[3,"System Memory Speed","BIOS.Setup.1-1:SysMemSpeed"],[3,"HBM Memory Type","BIOS.Setup.1-1:HbmMemType"],[3,"HBM Memory Speed","BIOS.Setup.1-1:HbmMemSpeed"],[3,"Video Memory","BIOS.Setup.1-1:VideoMem"],[3,"System Memory Testing","BIOS.Setup.1-1:MemTest"],[3,"DRAM Refresh Delay","BIOS.Setup.1-1:DramRefreshDelay"],[3,"Memory Operating Mode","BIOS.Setup.1-1:MemOpMode"],[3,"Current State of Memory Operating Mode","BIOS.Setup.1-1:CurrentMemOpModeState"],[3,"Node Interleaving","BIOS.Setup.1-1:NodeInterleave"],[3,"ADDDC","BIOS.Setup.1-1:AdddcSetting"],[3,"Memory Training","BIOS.Setup.1-1:MemoryTraining"],[3,"Memory Interleaving","BIOS.Setup.1-1:MemoryInterleaving"],[3,"DIMM Self-Healing (Post-Package Repair) on Uncorrectable Memory Error","BIOS.Setup.1-1:PPROnUCE"],[3,"Correctable Error Logging","BIOS.Setup.1-1:CECriticalSEL"],[3,"Memory Paging Policy","BIOS.Setup.1-1:PagingPolicy"],[3,"HBM Mode","BIOS.Setup.1-1:HbmMode"],[4,"DIMM Slot 0","BIOS.Setup.1-1:DimmSlot00"],[4,"DIMM Slot 1","BIOS.Setup.1-1:DimmSlot01"],[4,"DIMM Slot 2","BIOS.Setup.1-1:DimmSlot02"],[4,"DIMM Slot 3","BIOS.Setup.1-1:DimmSlot03"],[5,"CXL Memory Size","BIOS.Setup.1-1:CxlMemSize"],[5,"Current CXL Memory Interleave Mode","BIOS.Setup.1-1:CurrentCXLMemoryInterleaveMode"],[5,"CXL Memory Mode","BIOS.Setup.1-1:CXLMemoryMode"],[5,"CXL Memory Attribute","BIOS.Setup.1-1:CXLMemoryAttribute"],[6,"Logical Processor","BIOS.Setup.1-1:LogicalProc"],[6,"CPU Interconnect Speed","BIOS.Setup.1-1:CpuInterconnectBusSpeed"],[6,"Virtualization Technology","BIOS.Setup.1-1:ProcVirtualization"],[6,"IOMMU Support","BIOS.Setup.1-1:IommuSupport"],[6,"Preboot DMA Protection","BIOS.Setup.1-1:PrebootDmaProtection"],[6,"Kernel DMA Protection","BIOS.Setup.1-1:KernelDmaProtection"],[6,"Directory Mode","BIOS.Setup.1-1:DirectoryMode"],[6,"Adjacent Cache Line Prefetch","BIOS.Setup.1-1:ProcAdjCacheLine"],[6,"Hardware Prefetcher","BIOS.Setup.1-1:ProcHwPrefetcher"],[6,"L1 Stream Hardware Prefetcher","BIOS.Setup.1-1:L1StreamHwPrefetcher"],[6,"L2 Stream Hardware Prefetcher","BIOS.Setup.1-1:L2StreamHwPrefetcher"],[6,"L1 Stride Prefetcher","BIOS.Setup.1-1:L1StridePrefetcher"],[6,"L1 Region Prefetcher","BIOS.Setup.1-1:L1RegionPrefetcher"],[6,"L2 Up/Down Prefetcher","BIOS.Setup.1-1:L2UpDownPrefetcher"],[6,"DCU Streamer Prefetcher","BIOS.Setup.1-1:DcuStreamerPrefetcher"],[6,"DCU IP Prefetcher","BIOS.Setup.1-1:DcuIpPrefetcher"],[6,"System Isochronous Mode","BIOS.Setup.1-1:SysIsocEn"],[6,"Virtual NUMA","BIOS.Setup.1-1:VirtualNuma"],[6,"Sub-NUMA Cluster","BIOS.Setup.1-1:SubNumaCluster"],[6,"MADT Core Enumeration","BIOS.Setup.1-1:MadtCoreEnumeration"],[6,"UPI Prefetch","BIOS.Setup.1-1:UpiPrefetch"],[6,"XPT Prefetch","BIOS.Setup.1-1:XptPrefetch"],[6,"LLC Prefetch","BIOS.Setup.1-1:LlcPrefetch"],[6,"Dead Line LLC Allocation","BIOS.Setup.1-1:DeadLineLlcAlloc"],[6,"Directory AtoS","BIOS.Setup.1-1:DirectoryAtoS"],[6,"AVX P1","BIOS.Setup.1-1:ProcAvxP1"],[6,"Dynamic SST Performance Profile","BIOS.Setup.1-1:DynamicIss"],[6,"SST Performance Profile","BIOS.Setup.1-1:ProcIssSetting"],[6,"Intel SST-BF","BIOS.Setup.1-1:ProcessorActivePbf"],[6,"NUMA Nodes per Socket","BIOS.Setup.1-1:NumaNodesPerSocket"],[6,"L3 Cache as NUMA Domain","BIOS.Setup.1-1:CcxAsNumaDomain"],[6,"Secure Memory Encryption","BIOS.Setup.1-1:Sme"],[6,"Minimum SEV non-ES ASID","BIOS.Setup.1-1:CpuMinSevAsid"],[6,"Secure Nested Paging (SNP)","BIOS.Setup.1-1:Snp"],[6,"SNP Memory Coverage","BIOS.Setup.1-1:Rmp"],[6,"Transparent Secure Memory Encryption (TSME)","BIOS.Setup.1-1:TransparentSme"],[6,"PCIe Multi-Segment Support","BIOS.Setup.1-1:PciMultiSegmentSupport"],[6,"AMD Speculative Store Mode","BIOS.Setup.1-1:AmdSpeculativeStoreMode"],[6,"Enhanced REP MOVSB/STOSB","BIOS.Setup.1-1:CpuFeatureErms"],[6,"Fast Short REP MOVSB","BIOS.Setup.1-1:CpuFeatureFsrm"],[6,"REP MOVS/STOS Streaming","BIOS.Setup.1-1:CpuFeatureRmss"],[6,"ACPI CST C2 Latency (ms)","BIOS.Setup.1-1:CpuAcpiCstC2Latency"],[6,"AVX-512","BIOS.Setup.1-1:AmdCpuAvx512"],[6,"TDP Control","BIOS.Setup.1-1:TdpControl"],[6,"Customized cTDP","BIOS.Setup.1-1:ProcConfigTdpManual"],[6,"PPT Control","BIOS.Setup.1-1:PptControl"],[6,"Customized PPT","BIOS.Setup.1-1:ProcConfigPptManual"],[6,"x2APIC Mode","BIOS.Setup.1-1:ProcX2Apic"],[6,"L2 RFO Prefetch","BIOS.Setup.1-1:L2RfoPrefetch"],[6,"FastGo","BIOS.Setup.1-1:FastGoConfig"],[6,"IRQ Throttle","BIOS.Setup.1-1:IrqThrottle"],[6,"AVX ICCP Pre-Grant License","BIOS.Setup.1-1:AvxIccpPreGrantLicense"],[6,"AVX ICCP Pre-Grant Level","BIOS.Setup.1-1:AvxIccpPreGrantLevel"],[6,"Opportunistic Snoop Broadcast","BIOS.Setup.1-1:OpportunisticSnoopBroadcast"],[7,"Dell Controlled Turbo","BIOS.Setup.1-1:ControlledTurbo"],[7,"Dell AVX Scaling Technology","BIOS.Setup.1-1:ControlledTurboMinusBin"],[7,"Optimizer Mode","BIOS.Setup.1-1:OptimizerMode"],[6,"Number of CCDs per Processor","BIOS.Setup.1-1:ProcCcds"],[6,"Number of Cores per CCD","BIOS.Setup.1-1:CcdCores"],[6,"Number of Cores per Processor","BIOS.Setup.1-1:ProcCores"],[6,"CPU Physical Address Limit","BIOS.Setup.1-1:CpuPaLimit"],[6,"AMP Prefetch","BIOS.Setup.1-1:ProcAmpPrefetch"],[6,"Homeless Prefetch","BIOS.Setup.1-1:ProcHomelessPrefetch"],[6,"Processor Core Speed","BIOS.Setup.1-1:ProcCoreSpeed"],[6,"Processor Bus Speed","BIOS.Setup.1-1:ProcBusSpeed"],[6,"Local Machine Check Exception","BIOS.Setup.1-1:LmceEn"],[8,"Family-Model-Stepping","BIOS.Setup.1-1:Proc0Id"],[8,"Brand","BIOS.Setup.1-1:Proc0Brand"],[8,"Level 2 Cache","BIOS.Setup.1-1:Proc0L2Cache"],[8,"Level 3 Cache","BIOS.Setup.1-1:Proc0L3Cache"],[8,"Number of Cores","BIOS.Setup.1-1:Proc0NumCores"],[8,"Microcode","BIOS.Setup.1-1:Proc0Microcode"],[9,"Embedded SATA","BIOS.Setup.1-1:EmbSata"],[9,"Security Freeze Lock","BIOS.Setup.1-1:SecurityFreezeLock"],[9,"Write Cache","BIOS.Setup.1-1:WriteCache"],[9,"eSATA Port","BIOS.Setup.1-1:eSataPort1"],[9,"Model","BIOS.Setup.1-1:eSataPort1Model"],[9,"Drive Type","BIOS.Setup.1-1:eSataPort1DriveType"],[9,"Capacity","BIOS.Setup.1-1:eSataPort1Capacity"],[10,"NVMe Mode","BIOS.Setup.1-1:NvmeMode"],[10,"BIOS NVMe Driver","BIOS.Setup.1-1:BiosNvmeDriver"],[11,"Boot Mode","BIOS.Setup.1-1:BootMode"],[11,"Boot Sequence Retry","BIOS.Setup.1-1:BootSeqRetry"],[11,"One-Time UEFI Boot Path","BIOS.Setup.1-1:OneTimeUefiBootPath"],[11,"Hard Disk Failover","BIOS.Setup.1-1:HddFailover"],[11,"Generic USB Boot","BIOS.Setup.1-1:GenericUsbBoot"],[11,"Hard Disk Placeholder","BIOS.Setup.1-1:HddPlaceholder"],[11,"Clean Sysprep Variables","BIOS.Setup.1-1:SysPrepClean"],[11,"Interactive Mode","BIOS.Setup.1-1:InteractiveMode"],[12,"UEFI Boot Sequence","BIOS.Setup.1-1:SetBootOrderEn"],[13,"Number of PXE Devices","BIOS.Setup.1-1:NumberOfPxeDevices"],[13,"PXE Device 1","BIOS.Setup.1-1:PxeDev1EnDis"],[13,"PXE Device 2","BIOS.Setup.1-1:PxeDev2EnDis"],[13,"PXE Device 3","BIOS.Setup.1-1:PxeDev3EnDis"],[13,"PXE Device 4","BIOS.Setup.1-1:PxeDev4EnDis"],[14,"Interface","BIOS.Setup.1-1:PxeDev1Interface"],[14,"Protocol","BIOS.Setup.1-1:PxeDev1Protocol"],[14,"VLAN","BIOS.Setup.1-1:PxeDev1VlanEnDis"],[14,"VLAN ID","BIOS.Setup.1-1:PxeDev1VlanId"],[14,"VLAN Priority","BIOS.Setup.1-1:PxeDev1VlanPriority"],[15,"Interface","BIOS.Setup.1-1:PxeDev2Interface"],[15,"Protocol","BIOS.Setup.1-1:PxeDev2Protocol"],[15,"VLAN","BIOS.Setup.1-1:PxeDev2VlanEnDis"],[15,"VLAN ID","BIOS.Setup.1-1:PxeDev2VlanId"],[15,"VLAN Priority","BIOS.Setup.1-1:PxeDev2VlanPriority"],[16,"Interface","BIOS.Setup.1-1:PxeDev3Interface"],[16,"Protocol","BIOS.Setup.1-1:PxeDev3Protocol"],[16,"VLAN","BIOS.Setup.1-1:PxeDev3VlanEnDis"],[16,"VLAN ID","BIOS.Setup.1-1:PxeDev3VlanId"],[16,"VLAN Priority","BIOS.Setup.1-1:PxeDev3VlanPriority"],[17,"Interface","BIOS.Setup.1-1:PxeDev4Interface"],[17,"Protocol","BIOS.Setup.1-1:PxeDev4Protocol"],[17,"VLAN","BIOS.Setup.1-1:PxeDev4VlanEnDis"],[17,"VLAN ID","BIOS.Setup.1-1:PxeDev4VlanId"],[17,"VLAN Priority","BIOS.Setup.1-1:PxeDev4VlanPriority"],[13,"HTTP Device 1","BIOS.Setup.1-1:HttpDev1EnDis"],[13,"HTTP Device 2","BIOS.Setup.1-1:HttpDev2EnDis"],[13,"HTTP Device 3","BIOS.Setup.1-1:HttpDev3EnDis"],[13,"HTTP Device 4","BIOS.Setup.1-1:HttpDev4EnDis"],[18,"Interface","BIOS.Setup.1-1:HttpDev1Interface"],[18,"Protocol","BIOS.Setup.1-1:HttpDev1Protocol"],[18,"VLAN","BIOS.Setup.1-1:HttpDev1VlanEnDis"],[18,"VLAN ID","BIOS.Setup.1-1:HttpDev1VlanId"],[18,"VLAN Priority","BIOS.Setup.1-1:HttpDev1VlanPriority"],[18,"DHCP","BIOS.Setup.1-1:HttpDev1DhcpEnDis"],[18,"IP","BIOS.Setup.1-1:HttpDev1Ip"],[18,"Subnet Mask","BIOS.Setup.1-1:HttpDev1Mask"],[18,"Gateway","BIOS.Setup.1-1:HttpDev1Gateway"],[18,"DNS Info via DHCP","BIOS.Setup.1-1:HttpDev1DhcpEnDis"],[18,"Primary DNS","BIOS.Setup.1-1:HttpDev1Dns1"],[18,"Secondary DNS","BIOS.Setup.1-1:HttpDev1Dns2"],[18,"URI","BIOS.Setup.1-1:HttpDev1Uri"],[19,"TLS Authentication Mode","BIOS.Setup.1-1:HttpDev1TlsMode"],[20,"Interface","BIOS.Setup.1-1:HttpDev2Interface"],[20,"Protocol","BIOS.Setup.1-1:HttpDev2Protocol"],[20,"VLAN","BIOS.Setup.1-1:HttpDev2VlanEnDis"],[20,"VLAN ID","BIOS.Setup.1-1:HttpDev2VlanId"],[20,"VLAN Priority","BIOS.Setup.1-1:HttpDev2VlanPriority"],[20,"DHCP","BIOS.Setup.1-1:HttpDev2DhcpEnDis"],[20,"IP","BIOS.Setup.1-1:HttpDev2Ip"],[20,"Subnet Mask","BIOS.Setup.1-1:HttpDev2Mask"],[20,"Gateway","BIOS.Setup.1-1:HttpDev2Gateway"],[20,"DNS Info via DHCP","BIOS.Setup.1-1:HttpDev2DhcpEnDis"],[20,"Primary DNS","BIOS.Setup.1-1:HttpDev2Dns1"],[20,"Secondary DNS","BIOS.Setup.1-1:HttpDev2Dns2"],[20,"URI","BIOS.Setup.1-1:HttpDev2Uri"],[21,"TLS Authentication Mode","BIOS.Setup.1-1:HttpDev2TlsMode"],[22,"Interface","BIOS.Setup.1-1:HttpDev3Interface"],[22,"Protocol","BIOS.Setup.1-1:HttpDev3Protocol"],[22,"VLAN","BIOS.Setup.1-1:HttpDev3VlanEnDis"],[22,"VLAN ID","BIOS.Setup.1-1:HttpDev3VlanId"],[22,"VLAN Priority","BIOS.Setup.1-1:HttpDev3VlanPriority"],[22,"DHCP","BIOS.Setup.1-1:HttpDev3DhcpEnDis"],[22,"IP","BIOS.Setup.1-1:HttpDev3Ip"],[22,"Subnet Mask","BIOS.Setup.1-1:HttpDev3Mask"],[22,"Gateway","BIOS.Setup.1-1:HttpDev3Gateway"],[22,"DNS Info via DHCP","BIOS.Setup.1-1:HttpDev3DhcpEnDis"],[22,"Primary DNS","BIOS.Setup.1-1:HttpDev3Dns1"],[22,"Secondary DNS","BIOS.Setup.1-1:HttpDev3Dns2"],[22,"URI","BIOS.Setup.1-1:HttpDev3Uri"],[23,"TLS Authentication Mode","BIOS.Setup.1-1:HttpDev3TlsMode"],[24,"Interface","BIOS.Setup.1-1:HttpDev4Interface"],[24,"Protocol","BIOS.Setup.1-1:HttpDev4Protocol"],[24,"VLAN","BIOS.Setup.1-1:HttpDev4VlanEnDis"],[24,"VLAN ID","BIOS.Setup.1-1:HttpDev4VlanId"],[24,"VLAN Priority","BIOS.Setup.1-1:HttpDev4VlanPriority"],[24,"DHCP","BIOS.Setup.1-1:HttpDev4DhcpEnDis"],[24,"IP","BIOS.Setup.1-1:HttpDev4Ip"],[24,"Subnet Mask","BIOS.Setup.1-1:HttpDev4Mask"],[24,"Gateway","BIOS.Setup.1-1:HttpDev4Gateway"],[24,"DNS Info via DHCP","BIOS.Setup.1-1:HttpDev4DhcpEnDis"],[24,"Primary DNS","BIOS.Setup.1-1:HttpDev4Dns1"],[24,"Secondary DNS","BIOS.Setup.1-1:HttpDev4Dns2"],[24,"URI","BIOS.Setup.1-1:HttpDev4Uri"],[25,"TLS Authentication Mode","BIOS.Setup.1-1:HttpDev4TlsMode"],[13,"iSCSI Initiator Name","BIOS.Setup.1-1:IscsiInitiatorName"],[13,"iSCSI Device 1","BIOS.Setup.1-1:IscsiDev1EnDis"],[26,"Connection 1","BIOS.Setup.1-1:IscsiDev1Con1EnDis"],[26,"Connection 2","BIOS.Setup.1-1:IscsiDev1Con2EnDis"],[27,"Interface","BIOS.Setup.1-1:IscsiDev1Con1Interface"],[27,"Protocol","BIOS.Setup.1-1:IscsiDev1Con1Protocol"],[27,"VLAN","BIOS.Setup.1-1:IscsiDev1Con1VlanEnDis"],[27,"VLAN ID","BIOS.Setup.1-1:IscsiDev1Con1VlanId"],[27,"VLAN Priority","BIOS.Setup.1-1:IscsiDev1Con1VlanPriority"],[27,"Retry Count","BIOS.Setup.1-1:IscsiDev1Con1Retry"],[27,"Timeout","BIOS.Setup.1-1:IscsiDev1Con1Timeout"],[27,"DHCP","BIOS.Setup.1-1:IscsiDev1Con1DhcpEnDis"],[27,"Initiator IP Address","BIOS.Setup.1-1:IscsiDev1Con1Ip"],[27,"Initiator Subnet Mask","BIOS.Setup.1-1:IscsiDev1Con1Mask"],[27,"Initiator Gateway","BIOS.Setup.1-1:IscsiDev1Con1Gateway"],[27,"Target Info via DHCP","BIOS.Setup.1-1:IscsiDev1Con1TgtDhcpEnDis"],[27,"Target Name","BIOS.Setup.1-1:IscsiDev1Con1TargetName"],[27,"Target IP Address","BIOS.Setup.1-1:IscsiDev1Con1TargetIp"],[27,"Target Port","BIOS.Setup.1-1:IscsiDev1Con1Port"],[27,"Target Boot LUN","BIOS.Setup.1-1:IscsiDev1Con1Lun"],[27,"ISID","BIOS.Setup.1-1:IscsiDev1Con1IsId"],[27,"Authentication Type","BIOS.Setup.1-1:IscsiDev1Con1Auth"],[27,"CHAP Type","BIOS.Setup.1-1:IscsiDev1Con1ChapType"],[27,"CHAP Name","BIOS.Setup.1-1:IscsiDev1Con1ChapName"],[27,"CHAP Secret",null],[27,"Reverse CHAP Name","BIOS.Setup.1-1:IscsiDev1Con1RevChapName"],[27,"Reverse CHAP Secret",null],[28,"Interface","BIOS.Setup.1-1:IscsiDev1Con2Interface"],[28,"Protocol","BIOS.Setup.1-1:IscsiDev1Con2Protocol"],[28,"VLAN","BIOS.Setup.1-1:IscsiDev1Con2VlanEnDis"],[28,"VLAN ID","BIOS.Setup.1-1:IscsiDev1Con2VlanId"],[28,"VLAN Priority","BIOS.Setup.1-1:IscsiDev1Con2VlanPriority"],[28,"Retry Count","BIOS.Setup.1-1:IscsiDev1Con2Retry"],[28,"Timeout","BIOS.Setup.1-1:IscsiDev1Con2Timeout"],[28,"DHCP","BIOS.Setup.1-1:IscsiDev1Con2DhcpEnDis"],[28,"Initiator IP Address","BIOS.Setup.1-1:IscsiDev1Con2Ip"],[28,"Initiator Subnet Mask","BIOS.Setup.1-1:IscsiDev1Con2Mask"],[28,"Initiator Gateway","BIOS.Setup.1-1:IscsiDev1Con2Gateway"],[28,"Target Info via DHCP","BIOS.Setup.1-1:IscsiDev1Con2TgtDhcpEnDis"],[28,"Target Name","BIOS.Setup.1-1:IscsiDev1Con2TargetName"],[28,"Target IP Address","BIOS.Setup.1-1:IscsiDev1Con2TargetIp"],[28,"Target Port","BIOS.Setup.1-1:IscsiDev1Con2Port"],[28,"Target Boot LUN","BIOS.Setup.1-1:IscsiDev1Con2Lun"],[28,"ISID","BIOS.Setup.1-1:IscsiDev1Con2IsId"],[28,"Authentication Type","BIOS.Setup.1-1:IscsiDev1Con2Auth"],[28,"CHAP Type","BIOS.Setup.1-1:IscsiDev1Con2ChapType"],[28,"CHAP Name","BIOS.Setup.1-1:IscsiDev1Con2ChapName"],[28,"CHAP Secret",null],[28,"Reverse CHAP Name","BIOS.Setup.1-1:IscsiDev1Con2RevChapName"],[28,"Reverse CHAP Secret",null],[26,"Connection Order","BIOS.Setup.1-1:IscsiDev1ConOrder"],[13,"NVMe-oF","BIOS.Setup.1-1:NvmeofEnDis"],[13,"NVMe-oF Host NQN Mode","BIOS.Setup.1-1:HostNqnMode"],[13,"NVMe-oF Host ID","BIOS.Setup.1-1:NvmeofHostId"],[13,"Host Security Key Path","BIOS.Setup.1-1:NvmeofHostSecurityPath"],[29,"User-Accessible USB Ports","BIOS.Setup.1-1:UsbPorts"],[29,"Internal USB Port","BIOS.Setup.1-1:InternalUsb"],[29,"iDRAC Direct USB Port","BIOS.Setup.1-1:UsbManagedPort"],[29,"Integrated RAID Controller","BIOS.Setup.1-1:IntegratedRaid"],[29,"Embedded NIC 1","BIOS.Setup.1-1:EmbNic1"],[29,"Embedded NIC 1 and NIC 2","BIOS.Setup.1-1:EmbNic1Nic2"],[29,"Embedded NICs 1-4","BIOS.Setup.1-1:EmbNic1Nic2Nic3Nic4"],[29,"Embedded NIC 2","BIOS.Setup.1-1:EmbNic2"],[29,"Embedded NIC 3 and NIC 4","BIOS.Setup.1-1:EmbNic3Nic4"],[29,"Embedded NIC 3","BIOS.Setup.1-1:EmbNic3"],[29,"Embedded NIC 4","BIOS.Setup.1-1:EmbNic4"],[29,"Embedded NICs 5-8","BIOS.Setup.1-1:EmbNic5Nic6Nic7Nic8"],[29,"Embedded NICs 9-12","BIOS.Setup.1-1:EmbNic9Nic10Nic11Nic12"],[29,"I/OAT DMA Engine","BIOS.Setup.1-1:IoatEngine"],[29,"Embedded Video Controller","BIOS.Setup.1-1:EmbVideo"],[29,"I/O Snoop Hold-Off Response","BIOS.Setup.1-1:SnoopHldOff"],[29,"Current State of Embedded Video Controller","BIOS.Setup.1-1:CurrentEmbVideoState"],[29,"SR-IOV Global Enable","BIOS.Setup.1-1:SriovGlobalEnable"],[29,"OS Watchdog Timer","BIOS.Setup.1-1:OsWatchdogTimer"],[29,"NIC ACPI","BIOS.Setup.1-1:NicAcpi"],[29,"Empty Slot Unhide","BIOS.Setup.1-1:PCIRootDeviceUnhide"],[29,"Memory-Mapped I/O Base","BIOS.Setup.1-1:MemoryMappedIOH"],[29,"PCIe Data Link Feature Exchange","BIOS.Setup.1-1:IioPcieDataLinkFeatureExchange"],[29,"PCIe PTM Support","BIOS.Setup.1-1:IioPciePtm"],[29,"PCIe Resizable BAR","BIOS.Setup.1-1:PcieResizableBar"],[29,"Memory-Mapped I/O Limit","BIOS.Setup.1-1:MmioLimit"],[30,"Slot 21","BIOS.Setup.1-1:Slot21"],[31,"Auto-Discovery Bifurcation","BIOS.Setup.1-1:DellAutoDiscovery"],[32,"Serial Communication","BIOS.Setup.1-1:SerialComm"],[32,"Serial Port Address","BIOS.Setup.1-1:SerialPortAddress"],[32,"External Serial Connector","BIOS.Setup.1-1:ExtSerialConnector"],[32,"Failsafe Baud Rate","BIOS.Setup.1-1:FailSafeBaud"],[32,"Remote Terminal Type","BIOS.Setup.1-1:ConTermType"],[32,"Redirection After Boot","BIOS.Setup.1-1:RedirAfterBoot"],[33,"Front Panel LCD Options","BIOS.Setup.1-1:FrontLcd"],[33,"User-Defined LCD String","BIOS.Setup.1-1:UserLcdStr"],[34,"System Profile","BIOS.Setup.1-1:SysProfile"],[34,"CPU Power Management","BIOS.Setup.1-1:ProcPwrPerf"],[34,"Memory Frequency","BIOS.Setup.1-1:MemFrequency"],[34,"Turbo Boost","BIOS.Setup.1-1:ProcTurboMode"],[34,"Energy-Efficient Turbo","BIOS.Setup.1-1:EnergyEfficientTurbo"],[34,"C1E","BIOS.Setup.1-1:ProcC1E"],[34,"C-States","BIOS.Setup.1-1:ProcCStates"],[34,"Memory Patrol Scrub","BIOS.Setup.1-1:MemPatrolScrub"],[34,"Memory Refresh Rate","BIOS.Setup.1-1:MemRefreshRate"],[34,"Uncore Frequency","BIOS.Setup.1-1:UncoreFrequency"],[34,"Custom Uncore Frequency","BIOS.Setup.1-1:CustomUncoreFrequency"],[34,"Dynamic Load Line Switch","BIOS.Setup.1-1:PwrPerfSwitch"],[34,"Latency-Optimized Mode","BIOS.Setup.1-1:LatencyOptimizedMode"],[34,"Energy-Efficient Policy","BIOS.Setup.1-1:EnergyPerformanceBias"],[34,"MONITOR / MWAIT","BIOS.Setup.1-1:MonitorMwait"],[34,"Workload Profile","BIOS.Setup.1-1:WorkloadProfile"],[34,"CPU Interconnect Bus Link Power Management","BIOS.Setup.1-1:CpuInterconnectBusLinkPower"],[34,"PCI ASPM L1 Link Power Management","BIOS.Setup.1-1:PcieAspmL1"],[34,"Workload Configuration","BIOS.Setup.1-1:WorkloadConfiguration"],[34,"Dynamic L1","BIOS.Setup.1-1:DynamicL1"],[34,"Package C-States","BIOS.Setup.1-1:PackageCStates"],[34,"Package C-State Latency Negotiation","BIOS.Setup.1-1:PkgCLatNeg"],[34,"Power and System Criteria for Package C-States","BIOS.Setup.1-1:EnablePkgcCriteria"],[34,"APS Rocketing","BIOS.Setup.1-1:ProcessorApsRocketing"],[34,"Scalability","BIOS.Setup.1-1:ProcessorScalability"],[34,"Periodic Directory Rinse (PDR) Tuning","BIOS.Setup.1-1:PeriodicDirectoryRinseTuning"],[34,"Determinism Control","BIOS.Setup.1-1:DeterminismControl"],[34,"Determinism Slider","BIOS.Setup.1-1:DeterminismSlider"],[34,"Power Profile Select","BIOS.Setup.1-1:PowerProfileSelect"],[34,"PCIe Speed PMM Control","BIOS.Setup.1-1:PcieSpeedPmmControl"],[34,"EQ Bypass to Highest Rate","BIOS.Setup.1-1:EqBypassToHighestRate"],[34,"XGMI P-State Control","BIOS.Setup.1-1:AmdCmnXgmiPstateControl"],[34,"DF P-State Frequency Optimizer","BIOS.Setup.1-1:DfPstateFreqOptimizer"],[34,"DF P-State Latency Optimizer","BIOS.Setup.1-1:DfPstateLatencyOptimizer"],[34,"DF C-State","BIOS.Setup.1-1:DfCState"],[34,"PCIe Idle Power","BIOS.Setup.1-1:PcieIdlePower"],[34,"Enable 2 SPC (Gen 4)","BIOS.Setup.1-1:TwoSpcGen4"],[34,"Enable 2 SPC (Gen 5)","BIOS.Setup.1-1:TwoSpcGen5"],[34,"Separate CPU Power Plane Throttling","BIOS.Setup.1-1:AmdThrottlerMode"],[34,"Host System Management Port (HSMP) Support","BIOS.Setup.1-1:Hsmp"],[34,"GMI Folding","BIOS.Setup.1-1:AmdGnbSmuGmiFolding"],[34,"Boost FMax","BIOS.Setup.1-1:BoostFMax"],[34,"Algorithm Performance Boost (ApbDis)","BIOS.Setup.1-1:ApbDis"],[34,"ApbDis Fixed Socket P-State","BIOS.Setup.1-1:FixedSocPstate"],[34,"CPPC","BIOS.Setup.1-1:AmdGnbSmuCppc"],[34,"Adaptive Allocation (AA)","BIOS.Setup.1-1:AdaptiveAllocation"],[34,"Smart Data Cache Injection (SDCI)","BIOS.Setup.1-1:Sdci"],[34,"XGMI Max Speed","BIOS.Setup.1-1:AmdMaxXgmiSpeed"],[34,"Dynamic Link Width Management (DLWM)","BIOS.Setup.1-1:DynamicLinkWidthManagement"],[35,"AES-NI","BIOS.Setup.1-1:AesNi"],[35,"SMM Security Mitigation","BIOS.Setup.1-1:SmmSecurityMitigation"],[35,"Strong Password","BIOS.Setup.1-1:StrongPassword"],[35,"Strong Password Minimum Length","BIOS.Setup.1-1:StrongPasswordMinLength"],[35,"System Password",null],[35,"Setup Password",null],[35,"Password Rotation","BIOS.Setup.1-1:PasswordRotation"],[35,"Maximum Password Age","BIOS.Setup.1-1:MaxPasswordAge"],[35,"Password History","BIOS.Setup.1-1:PasswordHistory"],[35,"Password Status","BIOS.Setup.1-1:PasswordStatus"],[35,"TPM Security","BIOS.Setup.1-1:TpmSecurity"],[35,"TPM Information","BIOS.Setup.1-1:TpmInfo"],[35,"TPM Firmware","BIOS.Setup.1-1:TpmFirmware"],[35,"TPM Hierarchy","BIOS.Setup.1-1:Tpm2Hierarchy"],[36,"TPM PPI Bypass Provision","BIOS.Setup.1-1:TpmPpiBypassProvision"],[36,"TPM PPI Bypass Clear","BIOS.Setup.1-1:TpmPpiBypassClear"],[36,"TPM 2.0 Algorithm","BIOS.Setup.1-1:Tpm2Algorithm"],[37,"TCM Security","BIOS.Setup.1-1:TcmSecurity"],[37,"TCM Activation","BIOS.Setup.1-1:TcmActivation"],[37,"TCM Clear","BIOS.Setup.1-1:TcmClear"],[35,"Intel TXT","BIOS.Setup.1-1:IntelTxt"],[35,"Memory Encryption","BIOS.Setup.1-1:MemoryEncryption"],[35,"Global Memory Integrity","BIOS.Setup.1-1:GlbMemIntegrity"],[35,"TME Encryption Bypass","BIOS.Setup.1-1:EnableTmeBypass"],[35,"Intel Trust Domain Extensions (TDX)","BIOS.Setup.1-1:EnableTdx"],[35,"TME-MT / TDX Key Split","BIOS.Setup.1-1:KeySplit"],[35,"Exclude Memory Below 1 MB from TDX CMR","BIOS.Setup.1-1:DfxTdxDisable1MbCmrExclude"],[35,"TDX Secure Arbitration Mode (SEAM) Loader","BIOS.Setup.1-1:EnableTdxSeamldr"],[35,"Intel SGX","BIOS.Setup.1-1:IntelSgx"],[35,"SGX Package Info In-Band Access","BIOS.Setup.1-1:SgxPackageInfoInBandAccess"],[35,"PRMRR Size","BIOS.Setup.1-1:PrmrrSize"],[35,"SGX QoS","BIOS.Setup.1-1:SgxQos"],[35,"Owner Epochs","BIOS.Setup.1-1:EpochUpdate"],[35,"Enable Writes to SGXLEPUBKEYHASH from OS/SW","BIOS.Setup.1-1:SgxLeWr"],[35,"Enable/Disable SGX Auto MP Registration Agent","BIOS.Setup.1-1:SgxAutoRegistrationAgent"],[35,"SGX Factory Reset","BIOS.Setup.1-1:SgxFactoryReset"],[35,"AMD DRTM","BIOS.Setup.1-1:DrtmSkinit"],[35,"Power Button","BIOS.Setup.1-1:PwrButton"],[35,"UEFI Variable Access","BIOS.Setup.1-1:UefiVariableAccess"],[35,"In-Band Manageability Interface","BIOS.Setup.1-1:InBandManageabilityInterface"],[35,"Intel In-Field Scan","BIOS.Setup.1-1:InFieldScan"],[35,"Secure Boot","BIOS.Setup.1-1:SecureBoot"],[35,"Secure Boot Policy","BIOS.Setup.1-1:SecureBootPolicy"],[35,"Secure Boot Mode","BIOS.Setup.1-1:SecureBootMode"],[35,"UEFI CA Certificate Scope","BIOS.Setup.1-1:UefiCaCertScope"],[38,"Redundant OS Location","BIOS.Setup.1-1:RedundantOsLocation"],[38,"Redundant OS State","BIOS.Setup.1-1:RedundantOsState"],[38,"Redundant OS Boot","BIOS.Setup.1-1:RedundantOsBoot"],[39,"System Time",null],[39,"System Date",null],[39,"Time Zone","BIOS.Setup.1-1:TimeZone"],[39,"Daylight Saving Time","BIOS.Setup.1-1:Daylight"],[39,"Asset Tag","BIOS.Setup.1-1:AssetTag"],[39,"Keyboard NumLock","BIOS.Setup.1-1:NumLock"],[39,"Report Keboard Errors","BIOS.Setup.1-1:ReportKbdErr"],[39,"F1/F2 Prompt on Error","BIOS.Setup.1-1:ErrPrompt"],[39,"System UEFI Shell","BIOS.Setup.1-1:SystemUefiShell"],[39,"Load Legacy Video Option ROM","BIOS.Setup.1-1:ForceInt10"],[39,"In-System Characterization","BIOS.Setup.1-1:InSystemCharacterization"],[39,"Dell Wyse P25/P45 BIOS Access","BIOS.Setup.1-1:DellWyseP25BIOSAccess"],[39,"Power Cycle Request","BIOS.Setup.1-1:PowerCycleRequest"],[39,"ACPI FPDT","BIOS.Setup.1-1:AcpiFpdt"],[44,"Enable NIC","iDRAC.Embedded.1#NIC.1#Enable"],[44,"NIC Selection","iDRAC.Embedded.1#NIC.1#SelectionByFQDD"],[44,"Failover Network","iDRAC.Embedded.1#NIC.1#FailoverByFQDD"],[44,"MAC Address","iDRAC.Embedded.1#NIC.1#MACAddress"],[44,"Link Tuning","iDRAC.Embedded.1#NIC.1#LinkTuning"],[44,"Auto Dedicated NIC","iDRAC.Embedded.1#NIC.1#AutoDetect"],[44,"Network Speed (Mbps)","iDRAC.Embedded.1#NIC.1#Speed"],[44,"Active NIC Interface","iDRAC.Embedded.1#NIC.1#ActiveNIC"],[44,"Duplex Mode","iDRAC.Embedded.1#NIC.1#Duplex"],[45,"Enable IPv4","iDRAC.Embedded.1#IPv4.1#Enable"],[45,"Enable DHCP","iDRAC.Embedded.1#IPv4.1#DHCPEnable"],[45,"Static IP Address","iDRAC.Embedded.1#IPv4.1#StaticAddress"],[45,"Static Gateway","iDRAC.Embedded.1#IPv4.1#StaticGateway"],[45,"Static Subnet Mask","iDRAC.Embedded.1#IPv4.1#StaticNetmask"],[45,"Use DHCP to Obtain DNS Server Addresses","iDRAC.Embedded.1#IPv4.1#DNSFromDHCP"],[45,"Static Preferred DNS Server","iDRAC.Embedded.1#IPv4.1#StaticDNS1"],[45,"Static Alternate DNS Server","iDRAC.Embedded.1#IPv4.1#StaticDNS2"],[46,"Enable IPv6","iDRAC.Embedded.1#IPv6.1#Enable"],[46,"Address Generation Mode","iDRAC.Embedded.1#IPv6.1#AddressGenerationMode"],[46,"Enable Auto-Configuration","iDRAC.Embedded.1#IPv6.1#AutoConfig"],[46,"Static IP Address 1","iDRAC.Embedded.1#IPv6.1#StaticAddress1"],[46,"Static Prefix Length","iDRAC.Embedded.1#IPv6.1#StaticPrefixLength"],[46,"Static Gateway","iDRAC.Embedded.1#IPv6.1#StaticGateway"],[46,"Link Local Address","iDRAC.Embedded.1#IPv6.1#LinkLocalAddress"],[46,"IP Address 2","iDRAC.Embedded.1#IPv6.1#Address1"],[46,"Use DHCPv6 to Obtain DNS Server Addresses","iDRAC.Embedded.1#IPv6.1#DNSFromDHCP6"],[46,"Static Preferred DNS Server","iDRAC.Embedded.1#IPv6.1#StaticDNS1"],[46,"Static Alternate DNS Server","iDRAC.Embedded.1#IPv6.1#StaticDNS2"],[47,"Enable VLAN ID","iDRAC.Embedded.1#NIC.1#VLanEnable"],[47,"VLAN ID","iDRAC.Embedded.1#NIC.1#VLanID"],[47,"Priority","iDRAC.Embedded.1#NIC.1#VLanPriority"],[49,"Register iDRAC on DNS","iDRAC.Embedded.1#Network.1#DNSRegister"],[49,"DNS iDRAC Name","iDRAC.Embedded.1#Network.1#DNSRacName"],[49,"Auto-Configure Domain Name","iDRAC.Embedded.1#Network.1#DNSDomainNameFromDHCP"],[49,"Static DNS Domain Name","iDRAC.Embedded.1#Network.1#StaticDNSDomainName"],[50,"Enable IPMI over LAN","iDRAC.Embedded.1#IPMILan.1#Enable"],[50,"Channel Privilege Level Limit","iDRAC.Embedded.1#IPMILan.1#PrivLimit"],[50,"Encryption Key","iDRAC.Embedded.1#IPMILan.1#EncryptionKey"],[51,"Enable Platform Event Filter Alerts",null],[51,"Enable Alert Destination 1","iDRAC.Embedded.1#SNMPAlert.1#State"],[51,"Alert Destination 1","iDRAC.Embedded.1#SNMPAlert.1#Destination"],[51,"Enable Alert Destination 2","iDRAC.Embedded.1#SNMPAlert.2#State"],[51,"Alert Destination 2","iDRAC.Embedded.1#SNMPAlert.2#Destination"],[51,"Enable Alert Destination 3","iDRAC.Embedded.1#SNMPAlert.3#State"],[51,"Alert Destination 3","iDRAC.Embedded.1#SNMPAlert.3#Destination"],[51,"Enable Alert Destination 4","iDRAC.Embedded.1#SNMPAlert.4#State"],[51,"Alert Destination 4","iDRAC.Embedded.1#SNMPAlert.4#Destination"],[51,"Enable Alert Destination 5","iDRAC.Embedded.1#SNMPAlert.5#State"],[51,"Alert Destination 5","iDRAC.Embedded.1#SNMPAlert.5#Destination"],[51,"Enable Alert Destination 6","iDRAC.Embedded.1#SNMPAlert.6#State"],[51,"Alert Destination 6","iDRAC.Embedded.1#SNMPAlert.6#Destination"],[51,"Enable Alert Destination 7","iDRAC.Embedded.1#SNMPAlert.7#State"],[51,"Alert Destination 7","iDRAC.Embedded.1#SNMPAlert.7#Destination"],[51,"Enable Alert Destination 8","iDRAC.Embedded.1#SNMPAlert.8#State"],[51,"Alert Destination 8","iDRAC.Embedded.1#SNMPAlert.8#Destination"],[51,"Community String","iDRAC.Embedded.1#SNMP.1#AgentCommunity"],[52,"Power Button","BIOS.Setup.1-1:PwrButton"],[54,"Virtual Media Status","iDRAC.Embedded.1#VirtualMedia.1#Attached"],[55,"Name","Disk.vFlashCard.1:ComponentName"],[55,"Size","iDRAC.Embedded.1#vFlashSD.1#Size"],[55,"Available Space","iDRAC.Embedded.1#vFlashSD.1#AvailableSize"],[55,"Write Protected","iDRAC.Embedded.1#vFlashSD.1#WriteProtect"],[55,"Card Initialized","iDRAC.Embedded.1#vFlashSD.1#Initialized"],[55,"Health","iDRAC.Embedded.1#vFlashSD.1#Health"],[55,"vFlash","iDRAC.Embedded.1#vFlashSD.1#Enable"],[56,"USB Management Port Mode","iDRAC.Embedded.1#USB.1#ManagementPortMode"],[56,"USB Server Configuration Profile (SCP)","iDRAC.Embedded.1#USB.1#ConfigurationXML"],[57,"Lifecycle Controller","LifecycleController.Embedded.1#LCAttributes.1#LifecycleControllerState"],[57,"Collect System Inventory on Restart","LifecycleController.Embedded.1#LCAttributes.1#CollectSystemInventoryOnRestart"],[58,"Configuration Validation State",null],[59,"Power Cap Policy","System.Embedded.1#ServerPwr.1#PowerCapSetting"],[59,"Maximum Power Cap (W)","System.Embedded.1#ServerPwr.1#PowerCapMaxThres"],[59,"Minimum Power Cap (W)","System.Embedded.1#ServerPwr.1#PowerCapMinThres"],[59,"Power Cap (W)","System.Embedded.1#ServerPwr.1#PowerCapValue"],[59,"Power Supply Capacity Alert",null],[60,"Redundancy Policy","System.Embedded.1#ServerPwr.1#PSRedPolicy"],[61,"Hot Spare","System.Embedded.1#ServerPwr.1#PSRapidOn"],[61,"Primary Power Supply Unit","System.Embedded.1#ServerPwr.1#RapidOnPrimaryPSU"],[61,"Power Factor Correction","System.Embedded.1#ServerPwr.1#PSPFCEnabled"],[62,"Thermal Profile","System.Embedded.1#ThermalSettings.1#ThermalProfile"],[62,"Fan Speed Offset","System.Embedded.1#ThermalSettings.1#FanSpeedOffset"],[62,"Minimum Fan Speed","System.Embedded.1#ThermalSettings.1#MinimumFanSpeed"],[63,"Data Center Name","System.Embedded.1#ServerTopology.1#DataCenterName"],[63,"Aisle Name","System.Embedded.1#ServerTopology.1#AisleName"],[63,"Rack Name","System.Embedded.1#ServerTopology.1#RackName"],[63,"Rack Slot","System.Embedded.1#ServerTopology.1#RackSlot"],[63,"Size of Managed System (U)","System.Embedded.1#ServerTopology.1#SizeOfManagedSystemInU"],[64,"User ID",null],[64,"Enable User","iDRAC.Embedded.1#Users.2#Enable"],[64,"User Name","iDRAC.Embedded.1#Users.2#UserName"],[64,"LAN User Privilege","iDRAC.Embedded.1#Users.2#IpmiLanPrivilege"],[64,"Serial Port User Privilege","iDRAC.Embedded.1#Users.2#IpmiSerialPrivilege"],[64,"Password",null],[65,"Smart Card Logon","iDRAC.Embedded.1#SmartCard.1#SmartCardLogonEnable"],[67,"LOM Pass-Through Configuration","iDRAC.Embedded.1#OS-BMC.1#LomP2PEnable"],[67,"USB Pass-Through Configuration","iDRAC.Embedded.1#OS-BMC.1#UsbP2PEnable"],[68,"Enable Auto-Discovery","LifecycleController.Embedded.1#LCAttributes.1#AutoDiscovery"],[68,"Provisioning Server","LifecycleController.Embedded.1#LCAttributes.1#ProvisioningServer"]]};
+
+/* 由官方版面推導：區塊路徑、標籤 → 路徑、屬性 → 標籤 */
+const LAYOUT_SECTION_PATHS = TSR_LAYOUT.s.map((_, i) => {
+    const p = [];
+    for (let k = i; k >= 0; k = TSR_LAYOUT.s[k][1]) p.unshift(TSR_LAYOUT.s[k][0]);
+    return p;
+});
+const LAYOUT_ITEMS = TSR_LAYOUT.i.map(([si, label, attr]) => ({ label, attr, path: LAYOUT_SECTION_PATHS[si] }));
+/* 官方版面的顯示條件 */
+LAYOUT_ITEMS.forEach(it => {
+    // CXL 記憶體為 0 GB 時整個 CXL Memory 區塊不顯示
+    if (it.path.includes('CXL Memory')) it.cond = a => a['BIOS.Setup.1-1:CxlMemSize'] != null && a['BIOS.Setup.1-1:CxlMemSize'] !== '0 GB';
+});
+(() => {
+    // USB Pass-Through 為 Enabled 時才顯示 USB NIC IP Address
+    const i = LAYOUT_ITEMS.findIndex(it => it.label === 'USB Pass-Through Configuration');
+    if (i !== -1) LAYOUT_ITEMS.splice(i + 1, 0, {
+        label: 'USB NIC IP Address', attr: 'iDRAC.Embedded.1#OS-BMC.1#UsbNicIpAddress', path: LAYOUT_ITEMS[i].path,
+        cond: a => fmtAttrValue(a['iDRAC.Embedded.1#OS-BMC.1#UsbP2PEnable']) === 'Enabled'
+    });
+})();
+/* 版面中沒有屬性、由 TSR 網頁固定填值的項目 */
+const LAYOUT_FIXED_VALUES = { 'User ID': '2' };
+const LAYOUT_LABEL_PATHS = {};
+LAYOUT_ITEMS.forEach(it => {
+    const k = it.path.join(' › ');
+    const arr = LAYOUT_LABEL_PATHS[it.label] || (LAYOUT_LABEL_PATHS[it.label] = []);
+    if (!arr.includes(k)) arr.push(k);
+});
+const LAYOUT_SECTION_PARENT = {};
+TSR_LAYOUT.s.forEach(([name, p]) => {
+    if (p >= 0 && !(name in LAYOUT_SECTION_PARENT)) LAYOUT_SECTION_PARENT[name] = TSR_LAYOUT.s[p][0];
+});
+TSR_LAYOUT.s.forEach(([name]) => SECTION_TITLES.add(name));
+
+/* Debug Menu：TSR 網頁不顯示，但 TSR 的 BIOS 屬性裡有值（F2 截圖對照） */
+const DEBUG_MENU_ATTRS = {
+    "DellAttributeOverlay": "Dell Attribute Overlay",
+    "CrbDebugMode": "CRB Debug Mode",
+    "WaitTimeBeforeConnectAll": "Wait time before Connect all (Second)",
+    "BugChecking": "Check for software bugs",
+    "MaxPayloadSize": "Max Payload Size",
+    "DebugErrorLevel": "Debug Print Level (80000042 recommended)",
+    "IgnoreIdracCrReq": "Ignore Console Redirection request from iDRAC",
+    "RebootTestMode": "Reboot Test Mode",
+    "RebootTestPoint": "Reboot Test Point",
+    "RebootTestCount": "Reboot Test Count",
+    "LinkDowntrainReporting": "Link Downtrain Reporting",
+    "PostPackageRepair": "Boot Time Post Package Repair",
+    "RuntimePostPackageRepair": "Runtime Post Package Repair",
+    "CeMemoryMode": "RAS CECC Memory Mode",
+    "CeMemoryThresholdDebugValue": "RAS CECC Threshold Debug Value",
+    "IdracDebugMode": "iDRAC IPMI SMA Debug Mode",       // 依名稱推定
+    "TpmBindingReset": "TPM Binding Reset",
+    "TpmFakeIakTest": "TPM Fake IAK Test",
+    "ProcessorTraceDebug": "Processor Trace Debug",
+    "FFMMemoryCE": "Firmware first mode for memory CE",
+    "DellCxlSupport": "Dell Cxl Support"
+};
+
+/* 屬性鍵 → { 標籤, 路徑 } */
+const ATTR_INDEX = {};
+LAYOUT_ITEMS.forEach(it => { if (it.attr && !ATTR_INDEX[it.attr]) ATTR_INDEX[it.attr] = it; });
+/* BIOS 短屬性名 → 標籤（給 JSON 片段 / Redfish 用） */
+const BIOS_ATTR_LABEL = {};
+LAYOUT_ITEMS.forEach(it => {
+    if (it.attr && it.attr.startsWith('BIOS.Setup.1-1:')) {
+        const k = it.attr.slice('BIOS.Setup.1-1:'.length);
+        if (!BIOS_ATTR_LABEL[k]) BIOS_ATTR_LABEL[k] = it.label;
+    }
+});
+Object.entries(DEBUG_MENU_ATTRS).forEach(([k, v]) => { BIOS_ATTR_LABEL[k] = v; });
+
+/* 所有認得的參數名稱（官方版面 + 已知清單）；不在這裡的才標 NEW */
+const RECOGNIZED_PARAMS = new Set(KNOWN_PARAM_SET.concat(LAYOUT_ITEMS.map(it => it.label)));
+
 const SECTION_TITLES_LOWER = new Map(Array.from(SECTION_TITLES).map(t => [t.toLowerCase(), t]));
 
 const DYN_SECTION_RE = /^(?:DIMM Slot|PXE Device|HTTP Device|iSCSI Device|NVMe-oF Subsystem|Connection)\s*\d+\s+Settings$/;
@@ -856,7 +956,7 @@ const ALERT_RE       = /^((?:Enable Alert Destination|Alert Destination)\s*[1-8]
    每個區塊 → 上一層區塊
    ========================================================= */
 const SEP = ' › ';
-const SECTION_PARENT = {
+const MANUAL_SECTION_PARENT = {
     "System BIOS": "System Setup",
     "iDRAC Settings": "System Setup",
     "Device Settings": "System Setup",
@@ -905,9 +1005,9 @@ const SECTION_PARENT = {
     "About": "iDRAC Settings",
 
     "NIC 1": "Network",
-    "IPv4": "Network",
-    "IPv6": "Network",
-    "VLAN": "Network",
+    "IPv4": "NIC 1",
+    "IPv6": "NIC 1",
+    "VLAN": "NIC 1",
     "Common Settings": "Network",
     "IPMI": "Network",
     "Virtual Media": "Media & USB Settings",
@@ -915,6 +1015,9 @@ const SECTION_PARENT = {
     "Power Supply Options": "Power Configuration",
     "OS to iDRAC Pass-Through": "Communications Permissions"
 };
+/* 以 TSR 官方版面為準（TLS Authentication 依所在的 HTTP Device 動態決定） */
+const SECTION_PARENT = Object.assign({}, MANUAL_SECTION_PARENT, LAYOUT_SECTION_PARENT);
+delete SECTION_PARENT['TLS Authentication'];
 
 function nearestInStack(stack, re) {
     for (let i = stack.length - 1; i >= 0; i--) if (re.test(stack[i])) return stack[i];
@@ -987,6 +1090,12 @@ function ownerOf(param, stack) {
     // Debug Menu 的參數：前面的 Intel Options 等只是子選單連結，參數本身在 Debug Menu
     const h = PARAM_HOME[param];
     if (h && h.endsWith(SEP + 'Debug Menu')) return 'Debug Menu';
+    // 官方版面中只出現在一個區塊的參數 → 拉回該區塊（例如 Number of Cores per Processor 不屬於 Dell Controlled Turbo）
+    const lp = LAYOUT_LABEL_PATHS[param];
+    if (lp && lp.length === 1) {
+        const parts = lp[0].split(SEP);
+        if (!/ \d+ Settings$/.test(parts[parts.length - 1])) return parts[parts.length - 1];
+    }
     if (/^(?:PXE|HTTP) Device \d+$/.test(param)) return 'Network Settings';
     if (/^NVMe-oF Subsystem \d+$/.test(param)) return 'Network Settings';
     if (/^Connection \d+$/.test(param) || param === 'Connection Order') {
@@ -1009,7 +1118,10 @@ const PARAM_ALIASES = {
 const VALUE_ALIASES = {
     "RAS CECC Memory Mode": { "threshold mode with debug values": "CeMemoryModeThresholdDebug" },
     "Memory Training": { "fast": "MemoryTrainingFast" },
-    "Memory Paging Policy": { "closed paging": "PagingClosed" }
+    "Memory Paging Policy": { "closed paging": "PagingClosed" },
+    "Max Payload Size": { "256 bytes": "256" },
+    "Reboot Test Mode": { "off": "RebootTestModeOff" },
+    "Reboot Test Point": { "memory init complete": "RebootTestPointMemInit" }
 };
 
 /* 比對用的名稱表（標準名稱 + 別名），最長者優先 */
@@ -1019,7 +1131,7 @@ const MATCH_KEYS = KNOWN_PARAM_SET.map(p => ({ key: p, canon: p }))
     .map(e => ({ key: e.key, low: e.key.toLowerCase(), canon: e.canon }));
 
 /* 每個已知參數所在的區塊（找不到時用於「本次未出現」與骨架表格） */
-const PARAM_HOME = {
+const PARAM_HOME_FALLBACK = {
     /* 由 0x10_step16.txt 實際結構產生 */
     "System Model Name": "System Setup › System BIOS › System Information",
     "System BIOS Version": "System Setup › System BIOS › System Information",
@@ -1296,29 +1408,29 @@ const PARAM_HOME = {
     "USB NIC IP Address": "System Setup › iDRAC Settings › Communications Permissions › OS to iDRAC Pass-Through",
     "Enable Auto-Discovery": "System Setup › iDRAC Settings › Remote Enablement",
     "Provisioning Server": "System Setup › iDRAC Settings › Remote Enablement",
-    /* txt 沒有、依 F2 畫面 / 功能歸類（NVMe-oF 位置為推定） */
+    /* txt 沒有、依 F2 畫面 / TSR 官方版面歸類 */
     "Current State of Memory Operating Mode": "System Setup › System BIOS › Memory Settings",
     "NVMe-oF": "System Setup › System BIOS › Network Settings",
     "NVMe-oF Host NQN Mode": "System Setup › System BIOS › Network Settings",
     "NVMe-oF Host NQN": "System Setup › System BIOS › Network Settings",
     "NVMe-oF Host ID": "System Setup › System BIOS › Network Settings",
     "Host Security Key Path": "System Setup › System BIOS › Network Settings",
-    "NVMe-oF Subsystem 1": "System Setup › System BIOS › Network Settings",
-    "NVMe-oF Subsystem 2": "System Setup › System BIOS › Network Settings",
-    "NVMe-oF Subsystem 3": "System Setup › System BIOS › Network Settings",
-    "NVMe-oF Subsystem 4": "System Setup › System BIOS › Network Settings",
-    "Transport Type": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
-    "Host IP Address": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
-    "Host Subnet Mask": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
-    "Host Gateway": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
-    "Subsystem Info via DHCP": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
-    "Subsystem NQN": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
-    "Subsystem Address": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
-    "Subsystem Port": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
-    "Subsystem NID": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
-    "Subsystem Controller ID": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
-    "Security": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
-    "Security Key Path": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
+    "NVMe-oF Subsystem 1": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
+    "NVMe-oF Subsystem 2": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
+    "NVMe-oF Subsystem 3": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
+    "NVMe-oF Subsystem 4": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings",
+    "Transport Type": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings › NVMe-oF Subsystem 1 Settings",
+    "Host IP Address": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings › NVMe-oF Subsystem 1 Settings",
+    "Host Subnet Mask": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings › NVMe-oF Subsystem 1 Settings",
+    "Host Gateway": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings › NVMe-oF Subsystem 1 Settings",
+    "Subsystem Info via DHCP": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings › NVMe-oF Subsystem 1 Settings",
+    "Subsystem NQN": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings › NVMe-oF Subsystem 1 Settings",
+    "Subsystem Address": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings › NVMe-oF Subsystem 1 Settings",
+    "Subsystem Port": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings › NVMe-oF Subsystem 1 Settings",
+    "Subsystem NID": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings › NVMe-oF Subsystem 1 Settings",
+    "Subsystem Controller ID": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings › NVMe-oF Subsystem 1 Settings",
+    "Security": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings › NVMe-oF Subsystem 1 Settings",
+    "Security Key Path": "System Setup › System BIOS › Network Settings › NVMe-oF Subsystem Settings › NVMe-oF Subsystem 1 Settings",
     "SGX Package Info In-Band Access": "System Setup › System BIOS › System Security",
     "PRMRR Size": "System Setup › System BIOS › System Security",
     "SGX QoS": "System Setup › System BIOS › System Security",
@@ -1349,6 +1461,11 @@ const PARAM_HOME = {
     "Firmware first mode for memory CE": "System Setup › System BIOS › Debug Menu",
     "Dell Cxl Support": "System Setup › System BIOS › Debug Menu"
 };
+/* 參數所屬區塊：TSR 官方版面優先，其次上面的對照表 */
+const PARAM_HOME = {};
+LAYOUT_ITEMS.forEach(it => { if (!PARAM_HOME[it.label]) PARAM_HOME[it.label] = it.path.join(SEP); });
+Object.entries(PARAM_HOME_FALLBACK).forEach(([k, v]) => { if (!PARAM_HOME[k]) PARAM_HOME[k] = v; });
+
 function homeOf(param) {
     const h = PARAM_HOME[param];
     return h ? h.split(SEP) : ['System Setup', 'System BIOS', '（未分類）'];
@@ -1467,6 +1584,7 @@ parseBtn.addEventListener('click', () => {
     }
     currentBaseFileName = 'Pasted_System_Setup';
     fileNameSpan.textContent = '（貼上內容）';
+    hideSourcePicker();
     doParse(txt);
 });
 
@@ -1491,6 +1609,16 @@ function handleFile(file) {
 
     currentBaseFileName = file.name.replace(/\.[^/.]+$/, '') || 'System_Setup';
     fileNameSpan.textContent = file.name;
+
+    if (ext === 'zip') {
+        readZip(file);
+        return;
+    }
+    if (ext === 'gz' || ext === 'tgz' || ext === 'tar') {
+        readTarGzFile(file);
+        return;
+    }
+    hideSourcePicker();
 
     if (ext === 'docx') {
         readDocx(file);
@@ -1722,13 +1850,27 @@ function prepareText(text) {
    主解析流程
    ========================================================= */
 function doParse(text) {
+    // 整段是 JSON（Redfish Bios / Dell 屬性 / BIOS 屬性 dict）→ 依官方版面產生
+    const j = tryParseJson(text);
+    if (j) {
+        const attrs = attrsFromJson(j);
+        if (attrs) { doParseAttributes(attrs); return; }
+    }
+
+    const result = parseSystemSetup(prepareText(text));
+    finishRows(result.rows, {
+        format: result.foundBios ? 'System Setup 區段' : '片段（未含 System BIOS）',
+        notice: result.foundBios ? '' : '內容中沒有「System BIOS」段落，已從第一行開始解析。'
+    });
+}
+
+/* 共同流程：搬移片段參數、學習候選值、補上未出現的參數、渲染 */
+function finishRows(inputRows, meta) {
     noticeContainer.innerHTML = '';
     searchInput.value = '';
     if (filterSelect) filterSelect.value = 'all';
 
-    const result = parseSystemSetup(prepareText(text));
-    let rows = result.rows;
-
+    let rows = inputRows;
     if (rows.filter(r => r.type === 'data').length === 0) {
         infoBar.style.display = 'none';
         tableContainer.innerHTML = '<div class="placeholder-text">無可顯示的參數</div>';
@@ -1738,7 +1880,7 @@ function doParse(text) {
 
     // 沒有區塊標題、或只停在上層標題的已知參數（只貼片段時）→ 搬到它所屬的區塊
     const orphans = rows.filter(r => {
-        if (r.type !== 'data' || !PARAM_HOME[r.param]) return false;
+        if (r.type !== 'data' || r.raw || !PARAM_HOME[r.param]) return false;
         const k = pathKey(r);
         return !k || PARAM_HOME[r.param].startsWith(k + SEP);
     });
@@ -1747,32 +1889,32 @@ function doParse(text) {
         orphans.forEach(r => insertIntoHierarchy(rows, r.param, homeOf(r.param), { value: r.value }));
     }
 
-    let unknownCount = 0;
+    let unknownCount = 0, rawCount = 0;
     const seen = new Set();
     rows.forEach(r => {
         if (r.type === 'data') {
-            learnEnum(r.param, r.value);
+            if (!r.raw) learnEnum(r.param, r.value);
             seen.add(r.param);
-            if (!KNOWN_PARAM_SET.includes(r.param)) unknownCount++;
+            if (r.raw) rawCount++;
+            else if (!RECOGNIZED_PARAMS.has(r.param)) unknownCount++;
         }
     });
     const dataCount = rows.filter(r => r.type === 'data').length;
 
-    // 本次 Log 沒出現的已知參數：插回它所屬的區塊，數值顯示「?」
+    // 本次沒出現的已知參數：插回它所屬的區塊，數值顯示「?」
     const missing = KNOWN_PARAM_SET.filter(p => !seen.has(p));
     missing.forEach(p => insertIntoHierarchy(rows, p, homeOf(p), { value: '', missing: true }));
 
     currentRows = rows;
 
     infoBar.style.display = 'flex';
-    formatTypeSpan.textContent = result.foundBios ? 'System Setup 區段' : '片段（未含 System BIOS）';
+    formatTypeSpan.textContent = meta.format;
     rowCountSpan.textContent =
         `本次解析 ${dataCount} 項參數 ／ 未出現 ${missing.length} 項 ／ 累積已知 ${paramEnumMap.size} 個參數、${countEnumEntries()} 個候選值` +
-        (unknownCount > 0 ? ` ／ ⚠ 未識別 ${unknownCount} 項` : '');
+        (unknownCount > 0 ? ` ／ ⚠ 未識別 ${unknownCount} 項` : '') +
+        (rawCount > 0 ? ` ／ 選單未列出的屬性 ${rawCount} 項` : '');
 
-    if (!result.foundBios) {
-        showNotice('內容中沒有「System BIOS」段落，已從第一行開始解析。');
-    }
+    if (meta.notice) showNotice(meta.notice);
 
     renderRows(currentRows);
     applyFilters();
@@ -1958,6 +2100,8 @@ const REDFISH_ATTR_MAP = {
     "SriovGlobalEnable": "SR-IOV Global Enable",
     "GenericUsbBoot": "Generic USB Boot"
 };
+
+Object.entries(BIOS_ATTR_LABEL).forEach(([k, v]) => { if (!REDFISH_ATTR_MAP[k]) REDFISH_ATTR_MAP[k] = v; });
 
 /* JSON 片段："Key": "Value", "Key2": 8 */
 const JSON_PAIR_RE = /"([A-Za-z0-9_.@#-]+)"\s*:\s*("((?:[^"\\]|\\.)*)"|-?\d+(?:\.\d+)?|true|false|null)/g;
@@ -2147,6 +2291,329 @@ function looksLikeEnum(v) {
     return true;
 }
 
+
+/* =========================================================
+   ★ TSR / Redfish 屬性 → 表格列（依官方版面順序）
+   ========================================================= */
+const OTHER_BIOS_SECTION = '其他 BIOS 屬性（選單未列出）';
+
+function unwrapAttrValue(v) {
+    if (v && typeof v === 'object' && !Array.isArray(v) && 'data' in v) v = v.data;
+    return v;
+}
+function fmtAttrValue(v) {
+    v = unwrapAttrValue(v);
+    if (v === null || v === undefined) return '';
+    if (Array.isArray(v)) return v.map(x => (x && typeof x === 'object') ? JSON.stringify(x) : String(x)).join(', ');
+    if (typeof v === 'object') return JSON.stringify(v);
+    return String(v);
+}
+
+/* 把各種 JSON 轉成「屬性鍵 → 值」：
+   Redfish Bios（{Attributes}）、Dell 屬性（DellAttributes/<FQDD>）、平的 BIOS 屬性 dict */
+function attrsFromJson(j, hint) {
+    if (!j || typeof j !== 'object' || Array.isArray(j)) return null;
+    const out = {};
+    const id = String(j['@odata.id'] || hint || '');
+    const A = (j.Attributes && typeof j.Attributes === 'object') ? j.Attributes : null;
+    const addBios = obj => Object.entries(obj).forEach(([k, v]) => {
+        if (!k.startsWith('@')) out['BIOS.Setup.1-1:' + k] = unwrapAttrValue(v);
+    });
+    const addDell = (fq, obj) => Object.entries(obj).forEach(([k, v]) => {
+        if (k.startsWith('@')) return;
+        const i = k.lastIndexOf('.');
+        out[i > 0 ? `${fq}#${k.slice(0, i)}#${k.slice(i + 1)}` : `${fq}#${k}`] = unwrapAttrValue(v);
+    });
+
+    let m;
+    if (A && /\/Bios(\/index\.json)?\/?$/i.test(id)) addBios(A);
+    else if (A && (m = id.match(/DellAttributes\/([^/]+?)(?:\/index\.json)?\/?$/i))) addDell(m[1], A);
+    else if (A) {
+        const keys = Object.keys(A);
+        const dotted = keys.filter(k => /^[A-Za-z0-9]+\.\d+\.[A-Za-z0-9]/.test(k)).length;
+        if (dotted > keys.length * 0.5) addDell(String(j.Id || 'iDRAC.Embedded.1'), A);
+        else addBios(A);
+    } else {
+        // 平的 dict（例如自動化 evidence 的 stepXX_bios_attributes.json）
+        const keys = Object.keys(j).filter(k => !k.startsWith('@'));
+        const hit = keys.filter(k => BIOS_ATTR_LABEL[k]).length;
+        if (keys.length && (hit >= 20 || hit >= keys.length * 0.3)) addBios(j);
+        // 已經是「屬性鍵」格式
+        const full = keys.filter(k => /^BIOS\.Setup\.1-1:|^(iDRAC|System|LifecycleController)\.Embedded\.1#/.test(k));
+        if (full.length > keys.length * 0.5) full.forEach(k => { out[k] = unwrapAttrValue(j[k]); });
+    }
+    return Object.keys(out).length ? out : null;
+}
+
+function rowsFromAttributes(attrs) {
+    const rows = [];
+    const used = new Set();
+    let stack = [];
+    const emit = path => {
+        let c = 0;
+        while (c < stack.length && c < path.length && stack[c] === path[c]) c++;
+        for (let k = c; k < path.length; k++) rows.push({ type: 'section', text: path[k], path: path.slice(0, k + 1) });
+        stack = path.slice();
+    };
+    let biosN = 0, idracN = 0;
+    const akeys = Object.keys(attrs);
+    const hasBios = akeys.some(k => k.startsWith('BIOS.'));
+    const hasIdrac = akeys.some(k => !k.startsWith('BIOS.'));
+    LAYOUT_ITEMS.forEach(it => {
+        if (!it.attr) {
+            // 密碼 / 時間等：TSR 網頁顯示 (Not captured)；只列本平台會出現的項目
+            if (!KNOWN_PARAM_SET.includes(it.label)) return;
+            // 只在有該側資料時補上（只上傳 BIOS JSON 時不會多出 iDRAC 區塊）
+            if (it.path.includes('iDRAC Settings') ? !hasIdrac : !hasBios) return;
+            emit(it.path);
+            rows.push({ type: 'data', param: it.label, value: LAYOUT_FIXED_VALUES[it.label] || '(Not captured)', path: it.path.slice() });
+            return;
+        }
+        if (it.cond && !it.cond(attrs)) return;
+        const v = attrs[it.attr];
+        if (v === undefined || v === null) return;
+        used.add(it.attr);
+        emit(it.path);
+        rows.push({ type: 'data', param: it.label, value: fmtAttrValue(v), path: it.path.slice(), attr: it.attr });
+        if (it.attr.startsWith('BIOS.')) biosN++; else idracN++;
+    });
+
+    // Debug Menu（TSR 網頁不顯示）
+    let debugN = 0;
+    Object.entries(DEBUG_MENU_ATTRS).forEach(([k, label]) => {
+        const key = 'BIOS.Setup.1-1:' + k;
+        if (attrs[key] === undefined || attrs[key] === null) return;
+        used.add(key);
+        insertIntoHierarchy(rows, label, homeOf(label), { value: fmtAttrValue(attrs[key]), attr: key });
+        debugN++;
+    });
+
+    // 其他 BIOS 屬性：不在 F2 / TSR 選單裡，用屬性名列出
+    const others = Object.keys(attrs).filter(k => k.startsWith('BIOS.Setup.1-1:') && !used.has(k)).sort();
+    const otherPath = ['System Setup', 'System BIOS', OTHER_BIOS_SECTION];
+    others.forEach(k => insertIntoHierarchy(rows, k.slice('BIOS.Setup.1-1:'.length), otherPath,
+        { value: fmtAttrValue(attrs[k]), raw: true, attr: k }));
+
+    return { rows, stats: { biosN, idracN, debugN, otherN: others.length } };
+}
+
+function tryParseJson(text) {
+    const t = String(text || '').trim();
+    if (!/^[\[{]/.test(t)) return null;
+    try { return JSON.parse(t); } catch (e) { return null; }
+}
+
+function doParseAttributes(attrs, label) {
+    const { rows, stats } = rowsFromAttributes(attrs);
+    finishRows(rows, {
+        format: 'TSR / Redfish 屬性',
+        notice: `由屬性產生：BIOS ${stats.biosN} 項、iDRAC ${stats.idracN} 項、Debug Menu ${stats.debugN} 項` +
+            (stats.otherN ? `、其他未列在選單的 BIOS 屬性 ${stats.otherN} 項（放在「${OTHER_BIOS_SECTION}」）` : '') +
+            (label ? `　來源：${label}` : '')
+    });
+}
+
+/* =========================================================
+   ★ 壓縮檔：TSR（zip → .pl.zip → redfishidracwalk.tar.gz）、
+     自動化 run 資料夾（多份 TSR / BIOS JSON 快照）
+   ========================================================= */
+async function gunzipBytes(u8) {
+    if (typeof DecompressionStream === 'undefined') {
+        throw new Error('這個瀏覽器不支援 gzip 解壓（DecompressionStream），請改用新版 Chrome / Edge / Firefox。');
+    }
+    const stream = new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+function untar(u8, want) {
+    const files = {};
+    const dec = new TextDecoder('utf-8');
+    let off = 0, longName = null, paxPath = null;
+    while (off + 512 <= u8.length) {
+        const h = u8.subarray(off, off + 512);
+        if (h[0] === 0) break;
+        const str = (a, b) => { let e = a; while (e < b && h[e]) e++; return dec.decode(h.subarray(a, e)); };
+        let name = str(0, 100);
+        const size = parseInt(str(124, 136).trim() || '0', 8) || 0;
+        const type = h[156] ? String.fromCharCode(h[156]) : '0';
+        if (str(257, 262) === 'ustar') {
+            const prefix = str(345, 500);
+            if (prefix) name = prefix + '/' + name;
+        }
+        const start = off + 512;
+        const body = u8.subarray(start, start + size);
+        if (type === 'L') {
+            longName = dec.decode(body).replace(/\0[\s\S]*$/, '');
+        } else if (type === 'x') {
+            const m = dec.decode(body).match(/\d+ path=([^\n]*)\n/);
+            if (m) paxPath = m[1];
+        } else {
+            const full = (longName || paxPath || name).replace(/^\.\//, '');
+            longName = null; paxPath = null;
+            if ((type === '0' || type === '7') && want(full)) files[full] = body;
+        }
+        off = start + Math.ceil(size / 512) * 512;
+    }
+    return files;
+}
+
+const WALK_FILE_RE = /(?:^|\/)Systems\/System\.Embedded\.1\/Bios\/index\.json$|(?:^|\/)DellAttributes\/[^/]+\/index\.json$/;
+
+function attrsFromWalkFiles(files) {
+    const dec = new TextDecoder('utf-8');
+    let all = null;
+    Object.entries(files).forEach(([path, bytes]) => {
+        let j;
+        try { j = JSON.parse(typeof bytes === 'string' ? bytes : dec.decode(bytes)); } catch (e) { return; }
+        const a = attrsFromJson(j, path.replace(/\/index\.json$/, ''));
+        if (a) all = Object.assign(all || {}, a);
+    });
+    return all;
+}
+
+async function attrsFromTarGz(u8) {
+    const tar = await gunzipBytes(u8);
+    return attrsFromWalkFiles(untar(tar, n => WALK_FILE_RE.test(n)));
+}
+
+/* 在 zip 內找 TSR 屬性（會往內層 zip / tar.gz 找，最多 3 層） */
+async function findAttrsInZip(zip, depth) {
+    const names = Object.keys(zip.files).filter(n => !zip.files[n].dir);
+    // 已解開的 Redfish walk
+    const walk = names.filter(n => WALK_FILE_RE.test(n));
+    if (walk.length) {
+        const files = {};
+        for (const n of walk) files[n] = await zip.file(n).async('string');
+        const a = attrsFromWalkFiles(files);
+        if (a) return a;
+    }
+    const tgz = names.filter(n => /\.(tar\.gz|tgz)$/i.test(n))
+        .sort((a, b) => (/redfishidracwalk/i.test(b) ? 1 : 0) - (/redfishidracwalk/i.test(a) ? 1 : 0));
+    for (const n of tgz) {
+        const a = await attrsFromTarGz(await zip.file(n).async('uint8array'));
+        if (a) return a;
+    }
+    if (depth < 3) {
+        for (const n of names.filter(n => /\.zip$/i.test(n))) {
+            try {
+                const inner = await JSZip.loadAsync(await zip.file(n).async('uint8array'));
+                const a = await findAttrsInZip(inner, depth + 1);
+                if (a) return a;
+            } catch (e) { /* 不是 zip 或加密：略過 */ }
+        }
+    }
+    return null;
+}
+
+/* 列出壓縮檔中可用的來源（不先解開內層，選了才讀） */
+async function listZipSources(zip) {
+    const names = Object.keys(zip.files).filter(n => !zip.files[n].dir).sort();
+    const sources = [];
+    const base = n => n.split('/').pop();
+
+    if (names.some(n => WALK_FILE_RE.test(n))) {
+        sources.push({ label: 'Redfish walk（壓縮檔內）', kind: 'attrs', load: () => findAttrsInZip(zip, 3) });
+    }
+    names.filter(n => /\.(tar\.gz|tgz)$/i.test(n)).forEach(n => sources.push({
+        label: base(n), kind: 'attrs',
+        load: async () => attrsFromTarGz(await zip.file(n).async('uint8array'))
+    }));
+    names.filter(n => /\.zip$/i.test(n)).forEach(n => sources.push({
+        label: base(n) + '（TSR）', kind: 'attrs',
+        load: async () => findAttrsInZip(await JSZip.loadAsync(await zip.file(n).async('uint8array')), 1)
+    }));
+    for (const n of names.filter(n => /\.json$/i.test(n) && !WALK_FILE_RE.test(n))) {
+        if (zip.files[n]._data && zip.files[n]._data.uncompressedSize > 20 * 1024 * 1024) continue;
+        const text = await zip.file(n).async('string');
+        const j = tryParseJson(text);
+        const a = j && attrsFromJson(j, n);
+        if (a) sources.push({ label: base(n), kind: 'attrs', load: async () => a });
+    }
+    for (const n of names.filter(n => /\.(txt|log|md|markdown|text)$/i.test(n))) {
+        const text = await zip.file(n).async('string');
+        if (/(^|\n)\s*\S{0,3}\s*System BIOS\s*(\r?\n)/.test(text.slice(0, 4000))) {
+            sources.push({ label: base(n), kind: 'text', load: async () => text });
+        }
+    }
+    return sources;
+}
+
+async function readZip(file) {
+    if (typeof JSZip === 'undefined') {
+        showNotice('JSZip 未載入（請確認網路），無法讀取 .zip。', true);
+        return;
+    }
+    showNotice('讀取壓縮檔中…');
+    try {
+        const zip = await JSZip.loadAsync(file);
+        const sources = await listZipSources(zip);
+        if (!sources.length) {
+            showNotice('壓縮檔內找不到 System Setup 文字、BIOS 屬性 JSON 或 TSR。', true);
+            return;
+        }
+        showSourcePicker(sources, file.name);
+    } catch (err) {
+        console.error(err);
+        showNotice('讀取壓縮檔失敗：' + err.message, true);
+    }
+}
+
+async function readTarGzFile(file) {
+    showNotice('解壓 TSR Redfish walk 中…');
+    try {
+        const u8 = new Uint8Array(await file.arrayBuffer());
+        const a = /\.tar$/i.test(file.name)
+            ? attrsFromWalkFiles(untar(u8, n => WALK_FILE_RE.test(n)))
+            : await attrsFromTarGz(u8);
+        if (!a) { showNotice('這個檔案裡找不到 Bios/index.json 或 DellAttributes。', true); return; }
+        hideSourcePicker();
+        doParseAttributes(a, file.name);
+    } catch (err) {
+        console.error(err);
+        showNotice('解壓失敗：' + err.message, true);
+    }
+}
+
+/* 多個來源時的選擇器 */
+function hideSourcePicker() {
+    const box = document.getElementById('sourcePicker');
+    if (box) box.style.display = 'none';
+}
+
+function showSourcePicker(sources, zipName) {
+    const box = document.getElementById('sourcePicker');
+    const sel = document.getElementById('sourceSelect');
+    sel.innerHTML = sources.map((s, i) => `<option value="${i}">${escapeHtml(s.label)}</option>`).join('');
+    box.style.display = sources.length > 1 ? 'flex' : 'none';
+    document.getElementById('sourceCount').textContent = `壓縮檔內找到 ${sources.length} 個來源：`;
+
+    const load = async idx => {
+        const s = sources[idx];
+        showNotice(`讀取「${s.label}」中…（TSR 較大，可能需要幾秒）`);
+        sel.disabled = true;
+        try {
+            const data = await s.load();
+            currentBaseFileName = s.label.replace(/\.[^/.]+$/, '').replace(/[（）()]/g, '').replace(/\s+/g, '_') || 'System_Setup';
+            fileNameSpan.textContent = `${zipName} › ${s.label}`;
+            if (!data) showNotice(`「${s.label}」裡找不到可用的資料。`, true);
+            else if (s.kind === 'text') doParse(data);
+            else doParseAttributes(data, s.label);
+        } catch (err) {
+            console.error(err);
+            showNotice(`讀取「${s.label}」失敗：${err.message}`, true);
+        } finally {
+            sel.disabled = false;
+        }
+    };
+    sel.onchange = () => load(+sel.value);
+
+    // 預設：第一個 TSR，其次第一個
+    let def = sources.findIndex(s => /TSR|walk|tar\.gz/i.test(s.label));
+    if (def < 0) def = 0;
+    sel.value = String(def);
+    load(def);
+}
+
 /* =========================================================
    渲染（含階層標題）
    ========================================================= */
@@ -2198,9 +2665,10 @@ function renderRows(rows) {
         }
 
         const depth = path.length;
-        const isUnknown = !KNOWN_PARAM_SET.includes(row.param);
+        const isUnknown = !row.raw && !RECOGNIZED_PARAMS.has(row.param);
         const hasValue = row.value && row.value !== '(Not captured)' && row.value.trim() !== '';
         let labelHtml = buildParamLabel(row.param, isUnknown);
+        if (row.raw) labelHtml += ' <span class="raw-flag" title="BIOS 屬性名（F2 / TSR 選單未列出）">屬性</span>';
         if (row.missing) labelHtml += ' <span class="missing-flag" title="這份 Log 沒有這個參數">未出現</span>';
         const valHtml = hasValue
             ? escapeHtml(row.value)
@@ -2212,7 +2680,7 @@ function renderRows(rows) {
         if (row.missing) cls.push('missing-row');
 
         html += `
-            <tr class="${cls.join(' ')}" data-path="${escapeHtml(key)}" title="${escapeHtml(path.slice(1).join(' › '))}">
+            <tr class="${cls.join(' ')}" data-path="${escapeHtml(key)}" title="${escapeHtml(path.slice(1).join(' › ') + (row.attr ? '\n屬性：' + row.attr : ''))}">
                 <td class="param-cell" style="padding-left:${8 + depth * 14}px">${labelHtml}</td>
                 <td class="val-cell">${valHtml}</td>
             </tr>
@@ -2258,9 +2726,9 @@ function showNotice(msg, isError) {
    ========================================================= */
 function rowMatches(row, filter, mode) {
     const hasValue = row.value && row.value !== '(Not captured)' && row.value.trim() !== '';
-    const isUnknown = !KNOWN_PARAM_SET.includes(row.param);
+    const isUnknown = !row.raw && !RECOGNIZED_PARAMS.has(row.param);
     if (filter) {
-        const hay = [row.param, row.value, (row.path || []).join(' '),
+        const hay = [row.param, row.value, (row.path || []).join(' '), row.attr || '',
             Array.from(paramEnumMap.get(row.param) || []).join(' ')].join(' ').toLowerCase();
         if (!hay.includes(filter)) return false;
     }
